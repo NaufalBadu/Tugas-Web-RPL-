@@ -1,0 +1,854 @@
+{% extends "base.html" %}
+{% block title %}Status Pesanan{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ================================================================
+   status_pesanan.css — Order status page
+================================================================ */
+
+/* ── Wrapper ──────────────────────────────────────────────── */
+.status-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px clamp(16px,4vw,48px) 64px;
+}
+
+/* ── Step indicator ───────────────────────────────────────── */
+.checkout-steps {
+  display: flex; align-items: center; justify-content: center;
+  gap: 0; margin-bottom: 36px;
+}
+.step-node { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.step-circle {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 600;
+  border: 2px solid var(--border); background: var(--white); color: var(--text-muted);
+  transition: all .3s;
+}
+.step-circle.done   { background: var(--green); border-color: var(--green); color: var(--white); }
+.step-circle.active { background: var(--brown); border-color: var(--brown); color: var(--white); box-shadow: 0 0 0 4px rgba(92,61,46,.15); }
+.step-label { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; font-weight: 500; }
+.step-label.done   { color: var(--green); }
+.step-label.active { color: var(--brown); font-weight: 600; }
+.step-line { width: clamp(40px,8vw,90px); height: 2px; background: var(--border); margin-bottom: 22px; transition: background .4s; }
+.step-line.done { background: var(--green); }
+
+/* ── Top success banner ───────────────────────────────────── */
+.status-banner {
+  background: linear-gradient(135deg, var(--green) 0%, #1a4d37 100%);
+  border-radius: var(--r-lg);
+  padding: 28px 32px;
+  display: flex; align-items: center; gap: 22px;
+  margin-bottom: 24px;
+  position: relative; overflow: hidden;
+}
+.status-banner::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 50% 80% at 80% 50%, rgba(233,168,37,.12) 0%, transparent 60%);
+}
+.banner-icon {
+  width: 60px; height: 60px; border-radius: 50%;
+  background: rgba(255,255,255,.15);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; flex-shrink: 0;
+  animation: popIn .5s cubic-bezier(.34,1.56,.64,1) both;
+}
+.banner-text { flex: 1; position: relative; z-index: 1; }
+.banner-title {
+  font-family: var(--font-serif);
+  font-size: 1.3rem; color: var(--white); margin-bottom: 4px;
+}
+.banner-sub { font-size: 13.5px; color: rgba(255,255,255,.75); }
+.banner-id  { font-size: 12px; color: rgba(255,255,255,.55); margin-top: 3px; }
+.banner-actions { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; position: relative; z-index: 1; }
+.btn-track {
+  padding: 10px 20px; border-radius: var(--r-pill);
+  background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.3);
+  color: var(--white); font-size: 13.5px; font-weight: 500; cursor: pointer;
+  transition: background .2s; white-space: nowrap;
+  display: flex; align-items: center; gap: 6px;
+}
+.btn-track:hover { background: rgba(255,255,255,.25); }
+.btn-invoice {
+  padding: 10px 20px; border-radius: var(--r-pill);
+  background: var(--white); border: none;
+  color: var(--green); font-size: 13.5px; font-weight: 600; cursor: pointer;
+  transition: all .2s; white-space: nowrap;
+  display: flex; align-items: center; gap: 6px;
+}
+.btn-invoice:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+
+/* ── Two-column layout ────────────────────────────────────── */
+.status-layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+/* ── Status timeline card ─────────────────────────────────── */
+.status-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.status-card-hd {
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--border-light);
+  display: flex; align-items: center; gap: 9px;
+  font-size: 14.5px; font-weight: 600; color: var(--text);
+}
+.status-card-hd i { color: var(--green); font-size: 17px; }
+.status-card-body { padding: 20px 22px; }
+
+/* Timeline */
+.timeline { display: flex; flex-direction: column; }
+.tl-item  { display: flex; gap: 16px; }
+.tl-left  { display: flex; flex-direction: column; align-items: center; width: 20px; flex-shrink: 0; }
+.tl-dot {
+  width: 16px; height: 16px; border-radius: 50%;
+  flex-shrink: 0; transition: all .35s;
+  display: flex; align-items: center; justify-content: center;
+}
+.tl-dot.done    { background: var(--green); }
+.tl-dot.active  { background: var(--brown); box-shadow: 0 0 0 4px rgba(92,61,46,.15); }
+.tl-dot.pending { background: var(--white); border: 2px solid var(--border); }
+.tl-dot i       { font-size: 9px; color: var(--white); }
+.tl-line {
+  width: 2px; flex: 1; min-height: 32px;
+  background: var(--border-light); margin: 3px 0;
+  transition: background .6s;
+}
+.tl-line.done { background: var(--green-mid); }
+.tl-body { padding-bottom: 24px; flex: 1; padding-top: 0; }
+.tl-item:last-child .tl-body { padding-bottom: 0; }
+.tl-status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tl-status-name {
+  font-size: 14px; font-weight: 600;
+  transition: color .3s;
+}
+.tl-status-name.done    { color: var(--green); }
+.tl-status-name.active  { color: var(--brown); }
+.tl-status-name.pending { color: var(--text-muted); }
+.tl-status-badge {
+  font-size: 10px; font-weight: 600; padding: 2px 8px;
+  border-radius: var(--r-pill); letter-spacing: .03em;
+}
+.tl-status-badge.now    { background: var(--gem-pale); color: #7a5000; }
+.tl-status-badge.done   { background: var(--green-pale); color: var(--green); }
+.tl-time  { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+.tl-desc  { font-size: 13px; color: var(--text-mid); margin-top: 6px; line-height: 1.6; }
+.tl-extra {
+  margin-top: 8px; padding: 10px 12px;
+  background: var(--cream); border-radius: var(--r-sm);
+  font-size: 12.5px; color: var(--text-muted);
+  display: flex; align-items: center; gap: 7px;
+}
+.tl-extra i { color: var(--green); flex-shrink: 0; }
+
+/* Shipping progress bar (visual) */
+.ship-progress-wrap {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 22px; gap: 4px;
+}
+.ship-step {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 6px; flex: 1; position: relative;
+}
+.ship-step::after {
+  content: '';
+  position: absolute; top: 14px; left: 55%;
+  width: calc(100% - 10%); height: 2px;
+  background: var(--border);
+  transition: background .5s;
+}
+.ship-step:last-child::after { display: none; }
+.ship-step.done::after  { background: var(--green-mid); }
+.ship-step-icon {
+  width: 28px; height: 28px; border-radius: 50%; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; transition: all .3s;
+}
+.ship-step-icon.done    { background: var(--green); color: var(--white); }
+.ship-step-icon.active  { background: var(--brown); color: var(--white); box-shadow: 0 0 0 3px rgba(92,61,46,.15); }
+.ship-step-icon.pending { background: var(--cream-dark); color: var(--text-muted); }
+.ship-step-label { font-size: 10.5px; color: var(--text-muted); text-align: center; font-weight: 500; }
+.ship-step-label.done   { color: var(--green); }
+.ship-step-label.active { color: var(--brown); font-weight: 600; }
+
+/* ── Order items card ─────────────────────────────────────── */
+.order-item-row {
+  display: flex; gap: 13px; align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+.order-item-row:last-child { border-bottom: none; }
+.oi-img {
+  width: 54px; height: 54px; flex-shrink: 0;
+  background: var(--cream-dark); border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; position: relative;
+}
+.oi-qty {
+  position: absolute; top: -5px; right: -5px;
+  width: 17px; height: 17px; border-radius: 50%;
+  background: var(--brown); color: var(--white);
+  font-size: 9px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.oi-name  { font-size: 13.5px; font-weight: 500; color: var(--text); line-height: 1.35; }
+.oi-sub   { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.oi-price { font-size: 13.5px; font-weight: 600; color: var(--green); margin-left: auto; flex-shrink: 0; }
+.oi-actions { display: flex; gap: 6px; margin-top: 6px; }
+.oi-btn {
+  font-size: 12px; padding: 4px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--white); color: var(--text-muted);
+  cursor: pointer; transition: all .18s;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.oi-btn:hover { border-color: var(--green); color: var(--green); }
+.oi-btn.review:hover { border-color: var(--gem); color: #7a5000; background: var(--gem-pale); }
+
+/* ── Right sidebar ────────────────────────────────────────── */
+.info-sidebar { display: flex; flex-direction: column; gap: 14px; }
+
+.info-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-md); overflow: hidden;
+}
+.info-card-hd {
+  padding: 13px 16px; border-bottom: 1px solid var(--border-light);
+  font-size: 13px; font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 7px;
+}
+.info-card-hd i { color: var(--green); font-size: 15px; }
+.info-card-body { padding: 14px 16px; }
+.info-row {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  font-size: 13px; color: var(--text-muted); margin-bottom: 9px;
+  gap: 10px;
+}
+.info-row:last-child { margin-bottom: 0; }
+.info-row-val { font-weight: 500; color: var(--text); text-align: right; }
+.info-row-val.green { color: var(--green); font-weight: 600; }
+
+/* Help buttons */
+.help-btns { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.help-btn {
+  display: flex; align-items: center; gap: 9px;
+  padding: 10px 13px; border-radius: var(--r-sm);
+  border: 1.5px solid var(--border); background: var(--white);
+  font-size: 13.5px; color: var(--text); cursor: pointer;
+  transition: all .18s; text-decoration: none;
+}
+.help-btn:hover { border-color: var(--green); color: var(--green); background: var(--green-pale); }
+.help-btn i { font-size: 16px; color: var(--text-muted); }
+.help-btn:hover i { color: var(--green); }
+
+/* Review modal backdrop */
+.modal-bg {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(0,0,0,.5);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s;
+}
+.modal-bg.open { opacity: 1; pointer-events: auto; }
+.review-modal {
+  background: var(--white); border-radius: var(--r-lg);
+  width: 100%; max-width: 460px;
+  padding: 26px; box-shadow: var(--shadow-lg);
+  transform: translateY(20px);
+  transition: transform .3s cubic-bezier(.34,1.2,.64,1);
+}
+.modal-bg.open .review-modal { transform: translateY(0); }
+.review-modal h3 { font-family: var(--font-serif); font-size: 1.2rem; margin-bottom: 4px; }
+.review-modal p  { font-size: 13.5px; color: var(--text-muted); margin-bottom: 18px; }
+.star-picker { display: flex; gap: 6px; margin-bottom: 16px; }
+.star-btn {
+  font-size: 30px; background: none; border: none;
+  cursor: pointer; color: var(--border);
+  transition: color .15s, transform .15s;
+}
+.star-btn:hover, .star-btn.lit { color: var(--gem); }
+.star-btn:hover { transform: scale(1.15); }
+.review-textarea {
+  width: 100%; padding: 10px 13px;
+  border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  font-size: 14px; color: var(--text); resize: vertical;
+  min-height: 90px; margin-bottom: 14px;
+  transition: border-color .2s;
+}
+.review-textarea:focus { outline: none; border-color: var(--green-mid); }
+.review-modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* Reorder banner */
+.reorder-banner {
+  background: var(--cream-dark);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 14px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap;
+}
+.reorder-banner p { font-size: 13.5px; color: var(--text-mid); }
+.btn-reorder {
+  padding: 8px 18px; border-radius: var(--r-pill);
+  background: var(--brown); color: var(--white); border: none;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background .2s; white-space: nowrap;
+}
+.btn-reorder:hover { background: var(--brown-mid); }
+
+/* Animations */
+@keyframes popIn {
+  from { transform: scale(0); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 820px) {
+  .status-layout { grid-template-columns: 1fr; }
+  .status-banner { flex-wrap: wrap; }
+  .banner-actions { flex-direction: row; flex-wrap: wrap; }
+}
+@media (max-width: 520px) {
+  .ship-progress-wrap { display: none; }
+  .step-line { width: 28px; }
+  .banner-actions .btn-track,
+  .banner-actions .btn-invoice { width: 100%; justify-content: center; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% set demo_items = [
+  ('🧹','Cleaning Spray Anti-Bac 500ml','Toko Bersih Jakarta','Cleaning Supplies', 86.96, 2),
+  ('🌿','Plant Fertilizer Organik 1kg',  'Kebun Asri Bandung', 'Gardening Supplies', 54.20, 1),
+  ('🔌','Power Strip 5-Slot Surge',       'SafePower ID',       'Electrical Supplies', 65.55, 1),
+] %}
+{% set render_items = items if items else demo_items %}
+{% set id_trx     = transaksi.id_transaksi   if transaksi else 1042 %}
+{% set status_trx = transaksi.status         if transaksi else 'dibayar' %}
+{% set status_pes = transaksi.status_pesanan if transaksi else 'diproses' %}
+{% set metode     = transaksi.metode_bayar   if transaksi else 'Transfer Bank' %}
+{% set total      = transaksi.total_usd      if transaksi else 293.67 %}
+{% set alamat     = transaksi.alamat_kirim   if transaksi else 'Jl. Contoh No. 12' %}
+{% set kota       = transaksi.kota_kirim     if transaksi else 'Jakarta' %}
+{% set tgl        = transaksi.tanggal        if transaksi else '2025-06-01 14:32:00' %}
+
+{# Map status to timeline index: 0=dibayar, 1=diproses, 2=dikirim, 3=tiba, 4=selesai #}
+{% set status_idx = {'menunggu':0,'dibayar':1,'diproses':2,'dikirim':3,'selesai':4} %}
+{% set pes_idx    = {'diproses':1,'dikirim':2,'tiba':3,'selesai':4} %}
+{% set cur_step   = status_idx.get(status_trx, 1) %}
+{% set cur_pes    = pes_idx.get(status_pes, 1) %}
+{% set overall    = [cur_step, cur_pes] | max %}
+
+<div class="status-page">
+
+  <!-- Step indicator -->
+  <nav class="checkout-steps" aria-label="Langkah checkout">
+    <div class="step-node">
+      <div class="step-circle done"><i class="ti ti-check"></i></div>
+      <span class="step-label done">Keranjang</span>
+    </div>
+    <div class="step-line done"></div>
+    <div class="step-node">
+      <div class="step-circle done"><i class="ti ti-check"></i></div>
+      <span class="step-label done">Checkout</span>
+    </div>
+    <div class="step-line done"></div>
+    <div class="step-node">
+      <div class="step-circle done"><i class="ti ti-check"></i></div>
+      <span class="step-label done">Pembayaran</span>
+    </div>
+    <div class="step-line done"></div>
+    <div class="step-node">
+      <div class="step-circle {% if overall >= 4 %}done{% else %}active{% endif %}" aria-current="step">
+        {% if overall >= 4 %}<i class="ti ti-check"></i>{% else %}4{% endif %}
+      </div>
+      <span class="step-label {% if overall >= 4 %}done{% else %}active{% endif %}">Selesai</span>
+    </div>
+  </nav>
+
+  <!-- Success banner -->
+  <div class="status-banner" role="region" aria-label="Status pesanan">
+    <div class="banner-icon" aria-hidden="true">
+      {% if overall >= 4 %}🎉{% elif status_pes == 'dikirim' %}🚚{% elif status_pes == 'tiba' %}📦{% else %}✅{% endif %}
+    </div>
+    <div class="banner-text">
+      <div class="banner-title">
+        {% if overall >= 4 %}Pesanan Selesai!
+        {% elif status_pes == 'dikirim' %}Pesanan Sedang Dikirim
+        {% elif status_pes == 'tiba' %}Pesanan Tiba di Tujuan
+        {% else %}Pesanan Dikonfirmasi!
+        {% endif %}
+      </div>
+      <div class="banner-sub">
+        {% if status_pes == 'dikirim' %}
+          Paketmu dalam perjalanan — estimasi 2–3 hari kerja lagi
+        {% elif overall >= 4 %}
+          Terima kasih sudah belanja di rumahkita.id 🏠
+        {% else %}
+          Penjual sedang memproses pesananmu
+        {% endif %}
+      </div>
+      <div class="banner-id">Nomor Pesanan: <strong style="color:rgba(255,255,255,.9)">#RK-{{ '%05d'|format(id_trx) }}</strong></div>
+    </div>
+    <div class="banner-actions">
+      <button class="btn-invoice" onclick="printInvoice()" aria-label="Unduh invoice">
+        <i class="ti ti-file-download" aria-hidden="true"></i> Invoice
+      </button>
+      <button class="btn-track" onclick="shareOrder()" aria-label="Bagikan status pesanan">
+        <i class="ti ti-share" aria-hidden="true"></i> Bagikan
+      </button>
+    </div>
+  </div>
+
+  <div class="status-layout">
+
+    <!-- ════ LEFT COLUMN ════ -->
+    <div>
+
+      <!-- Shipping progress bar visual -->
+      <div class="status-card">
+        <div class="status-card-hd">
+          <i class="ti ti-truck" aria-hidden="true"></i>
+          Progres Pengiriman
+        </div>
+        <div class="status-card-body">
+
+          <!-- Visual step bar -->
+          <div class="ship-progress-wrap" aria-hidden="true">
+            {% set ship_steps = [
+              ('ti-circle-check','Dikonfirmasi', overall >= 1),
+              ('ti-settings',    'Diproses',     overall >= 2),
+              ('ti-truck',       'Dikirim',      overall >= 3),
+              ('ti-home',        'Tiba',         overall >= 4),
+            ] %}
+            {% for icon, label, done in ship_steps %}
+            <div class="ship-step {% if done %}done{% elif loop.index == [overall+1, 4]|min %}{% endif %}">
+              <div class="ship-step-icon {% if done %}done{% elif loop.index == overall+1 %}active{% else %}pending{% endif %}">
+                <i class="ti {{ icon }}" aria-hidden="true"></i>
+              </div>
+              <div class="ship-step-label {% if done %}done{% elif loop.index == overall+1 %}active{% endif %}">
+                {{ label }}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <!-- Detailed timeline -->
+          <div class="timeline" role="list" aria-label="Riwayat status pesanan">
+            {% set timeline_data = [
+              (
+                'ti-credit-card',
+                'Pembayaran Diterima',
+                'done' if overall >= 1 else 'pending',
+                tgl|string if overall >= 1 else '—',
+                'Pembayaran ' ~ metode ~ ' berhasil dikonfirmasi oleh sistem.',
+                ''
+              ),
+              (
+                'ti-settings',
+                'Pesanan Diproses Penjual',
+                'active' if status_pes == 'diproses' else ('done' if overall >= 2 else 'pending'),
+                '' if overall < 2 else 'Beberapa saat setelah pembayaran',
+                'Penjual sedang menyiapkan produkmu untuk dikirim.' if status_pes == 'diproses' else ('Penjual telah menyiapkan produk.' if overall >= 2 else 'Menunggu konfirmasi penjual.'),
+                'Estimasi siap kirim: 1 hari kerja' if status_pes == 'diproses' else ''
+              ),
+              (
+                'ti-truck',
+                'Paket Dikirim',
+                'active' if status_pes == 'dikirim' else ('done' if overall >= 3 else 'pending'),
+                '' if overall < 3 else 'Hari ke-2',
+                'Paketmu sedang dalam perjalanan menuju alamat tujuan.' if status_pes == 'dikirim' else ('Paket telah dikirim dan diterima.' if overall >= 3 else 'Akan dikirim setelah diproses.'),
+                'No. Resi: JNE-2025060112345' if overall >= 3 else ''
+              ),
+              (
+                'ti-home',
+                'Pesanan Tiba',
+                'active' if status_pes == 'tiba' else ('done' if overall >= 4 else 'pending'),
+                '' if overall < 4 else 'Hari ke-4',
+                'Produk telah tiba di alamat tujuan.' if overall >= 4 else 'Estimasi tiba dalam 3–5 hari kerja.',
+                ''
+              ),
+              (
+                'ti-star',
+                'Pesanan Selesai',
+                'done' if overall >= 4 else 'pending',
+                '' if overall < 4 else 'Setelah konfirmasi penerima',
+                'Pesanan telah selesai. Jangan lupa berikan ulasanmu!' if overall >= 4 else 'Konfirmasi penerimaan untuk menyelesaikan pesanan.',
+                ''
+              ),
+            ] %}
+
+            {% for icon, title, state, time, desc, extra in timeline_data %}
+            <div class="tl-item" role="listitem"
+                 style="animation: slideIn .4s ease {{ loop.index * 0.08 }}s both;">
+              <div class="tl-left">
+                <div class="tl-dot {{ state }}">
+                  {% if state == 'done' %}<i class="ti ti-check" aria-hidden="true"></i>{% endif %}
+                </div>
+                {% if not loop.last %}
+                <div class="tl-line {{ 'done' if state == 'done' else '' }}"></div>
+                {% endif %}
+              </div>
+              <div class="tl-body">
+                <div class="tl-status-row">
+                  <span class="tl-status-name {{ state }}">{{ title }}</span>
+                  {% if state == 'active' %}
+                    <span class="tl-status-badge now">Sekarang</span>
+                  {% elif state == 'done' %}
+                    <span class="tl-status-badge done">✓ Selesai</span>
+                  {% endif %}
+                </div>
+                {% if time %}<div class="tl-time">{{ time }}</div>{% endif %}
+                <div class="tl-desc">{{ desc }}</div>
+                {% if extra %}
+                <div class="tl-extra">
+                  <i class="ti ti-package" aria-hidden="true"></i>
+                  {{ extra }}
+                </div>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+
+          </div><!-- /timeline -->
+        </div>
+      </div>
+
+      <!-- Order items -->
+      <div class="status-card">
+        <div class="status-card-hd">
+          <i class="ti ti-shopping-bag" aria-hidden="true"></i>
+          Detail Produk
+        </div>
+        <div class="status-card-body" style="padding: 8px 20px 16px;">
+          {% if items %}
+            {% for item in items %}
+            <div class="order-item-row">
+              <div class="oi-img" aria-hidden="true">
+                📦<div class="oi-qty">{{ item.jumlah }}</div>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div class="oi-name">{{ item.nama_produk }}</div>
+                <div class="oi-sub">{{ item.get('nama_toko','UMKM Lokal') }}</div>
+                <div class="oi-actions">
+                  {% if overall >= 4 %}
+                  <button class="oi-btn review" onclick="openReview({{ item.id_produk }},'{{ item.nama_produk }}')"
+                          aria-label="Beri ulasan untuk {{ item.nama_produk }}">
+                    <i class="ti ti-star" aria-hidden="true"></i> Beri Ulasan
+                  </button>
+                  {% endif %}
+                  <button class="oi-btn" onclick="window.location.href='/produk/{{ item.id_produk }}'"
+                          aria-label="Lihat produk {{ item.nama_produk }}">
+                    <i class="ti ti-eye" aria-hidden="true"></i> Lihat Produk
+                  </button>
+                </div>
+              </div>
+              <div class="oi-price">${{ '%.2f'|format(item.harga_usd * item.jumlah) }}</div>
+            </div>
+            {% endfor %}
+          {% else %}
+            {% for emoji, name, store, sub, price, qty in demo_items %}
+            <div class="order-item-row">
+              <div class="oi-img" aria-hidden="true">
+                {{ emoji }}<div class="oi-qty">{{ qty }}</div>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div class="oi-name">{{ name }}</div>
+                <div class="oi-sub">{{ store }}</div>
+                <div class="oi-actions">
+                  {% if overall >= 4 %}
+                  <button class="oi-btn review" onclick="openReview({{ loop.index }},'{{ name }}')"
+                          aria-label="Beri ulasan">
+                    <i class="ti ti-star" aria-hidden="true"></i> Beri Ulasan
+                  </button>
+                  {% endif %}
+                  <button class="oi-btn" onclick="window.location.href='/produk/{{ loop.index }}'"
+                          aria-label="Lihat produk">
+                    <i class="ti ti-eye" aria-hidden="true"></i> Lihat Produk
+                  </button>
+                </div>
+              </div>
+              <div class="oi-price">${{ '%.2f'|format(price * qty) }}</div>
+            </div>
+            {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Reorder banner -->
+      <div class="reorder-banner">
+        <p>Puas dengan pesananmu? Pesan lagi dengan mudah!</p>
+        <button class="btn-reorder" onclick="reorder()" aria-label="Pesan ulang semua produk">
+          <i class="ti ti-refresh" aria-hidden="true"></i> Pesan Ulang
+        </button>
+      </div>
+
+    </div><!-- /left -->
+
+    <!-- ════ RIGHT SIDEBAR ════ -->
+    <aside class="info-sidebar" aria-label="Informasi pesanan">
+
+      <!-- Payment info -->
+      <div class="info-card">
+        <div class="info-card-hd">
+          <i class="ti ti-credit-card" aria-hidden="true"></i>
+          Info Pembayaran
+        </div>
+        <div class="info-card-body">
+          <div class="info-row">
+            <span>Nomor Pesanan</span>
+            <span class="info-row-val">#RK-{{ '%05d'|format(id_trx) }}</span>
+          </div>
+          <div class="info-row">
+            <span>Metode</span>
+            <span class="info-row-val">{{ metode }}</span>
+          </div>
+          <div class="info-row">
+            <span>Status</span>
+            <span class="info-row-val green">
+              {% if status_trx == 'dibayar' %}✓ Dibayar
+              {% elif status_trx == 'selesai' %}✓ Selesai
+              {% else %}{{ status_trx|capitalize }}{% endif %}
+            </span>
+          </div>
+          <div class="info-row">
+            <span>Tanggal</span>
+            <span class="info-row-val">{{ tgl|string|truncate(10,true,'') }}</span>
+          </div>
+          <div class="info-row" style="margin-bottom:0">
+            <span>Total</span>
+            <span class="info-row-val green" style="font-size:15px">${{ '%.2f'|format(total) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shipping address -->
+      <div class="info-card">
+        <div class="info-card-hd">
+          <i class="ti ti-map-pin" aria-hidden="true"></i>
+          Alamat Pengiriman
+        </div>
+        <div class="info-card-body">
+          <div style="font-size:13.5px; color:var(--text); line-height:1.65;">
+            <div style="font-weight:600; margin-bottom:3px;">
+              {{ current_user.nama if current_user else 'Nama Penerima' }}
+            </div>
+            {{ alamat }}<br>
+            {{ kota }}, Indonesia
+          </div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--text-muted);">
+            <i class="ti ti-truck" style="color:var(--green)" aria-hidden="true"></i>
+            Reguler · Estimasi 3–5 hari kerja
+          </div>
+        </div>
+      </div>
+
+      <!-- Help buttons -->
+      <div class="info-card">
+        <div class="info-card-hd">
+          <i class="ti ti-headset" aria-hidden="true"></i>
+          Butuh Bantuan?
+        </div>
+        <div class="help-btns">
+          <button class="help-btn" onclick="Toast.show('Fitur chat CS akan segera hadir!','info')"
+                  aria-label="Hubungi Customer Service">
+            <i class="ti ti-message-circle" aria-hidden="true"></i>
+            Hubungi CS rumahkita.id
+          </button>
+          <button class="help-btn" onclick="Toast.show('Fitur keluhan dalam pengembangan.','info')"
+                  aria-label="Ajukan keluhan">
+            <i class="ti ti-alert-circle" aria-hidden="true"></i>
+            Ajukan Keluhan / Retur
+          </button>
+          <a href="{{ url_for('cari') }}" class="help-btn" aria-label="Lanjut belanja">
+            <i class="ti ti-shopping-bag" aria-hidden="true"></i>
+            Lanjut Belanja
+          </a>
+          <a href="{{ url_for('pembeli_pesanan') }}" class="help-btn" aria-label="Semua pesanan saya">
+            <i class="ti ti-list" aria-hidden="true"></i>
+            Semua Pesanan Saya
+          </a>
+        </div>
+      </div>
+
+    </aside>
+
+  </div><!-- /status-layout -->
+</div><!-- /status-page -->
+
+<!-- ── Review modal ────────────────────────────────────────── -->
+<div class="modal-bg" id="review-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="review-modal">
+    <h3 id="modal-title">Beri Ulasan</h3>
+    <p id="modal-product-name">Produk</p>
+    <div class="star-picker" role="group" aria-label="Pilih rating bintang">
+      {% for i in range(1,6) %}
+      <button class="star-btn" data-val="{{ i }}" onclick="setStar({{ i }})"
+              aria-label="{{ i }} bintang">★</button>
+      {% endfor %}
+    </div>
+    <textarea class="review-textarea" id="review-text" rows="4"
+              placeholder="Ceritakan pengalamanmu dengan produk ini..."
+              aria-label="Tulis ulasanmu"></textarea>
+    <div class="review-modal-actions">
+      <button class="btn btn-ghost" onclick="closeReview()">Batal</button>
+      <button class="btn btn-primary" id="btn-submit-review" onclick="submitReview()">
+        <i class="ti ti-send" aria-hidden="true"></i> Kirim Ulasan
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  /* ── Invoice print ──────────────────────────────────────── */
+  window.printInvoice = function() {
+    const content = `
+      <html><head><title>Invoice #RK-{{ '%05d'|format(id_trx) }}</title>
+      <style>body{font-family:sans-serif;padding:32px;max-width:600px;margin:0 auto;}
+      h1{font-size:1.5rem;margin-bottom:4px;}
+      .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:14px;}
+      .total{font-weight:700;font-size:16px;color:#2D6A4F;}
+      .footer{margin-top:24px;font-size:12px;color:#888;text-align:center;}
+      </style></head><body>
+      <h1>rumahkita.id</h1>
+      <p style="color:#888;font-size:13px">Invoice #RK-{{ '%05d'|format(id_trx) }}</p>
+      <hr style="margin:16px 0"/>
+      {% if items %}{% for item in items %}
+      <div class="row"><span>{{ item.nama_produk }} x{{ item.jumlah }}</span><span>$\{{ '%.2f'|format(item.harga_usd * item.jumlah) }}</span></div>
+      {% endfor %}{% else %}{% for emoji,name,store,sub,price,qty in demo_items %}
+      <div class="row"><span>{{ name }} x{{ qty }}</span><span>$\{{ '%.2f'|format(price*qty) }}</span></div>
+      {% endfor %}{% endif %}
+      <div class="row total"><span>Total</span><span>${{ '%.2f'|format(total) }}</span></div>
+      <p class="footer">Terima kasih sudah belanja di rumahkita.id 🏠</p>
+      </body></html>`;
+    const w = window.open('','_blank');
+    w.document.write(content);
+    w.document.close();
+    w.print();
+  };
+
+  /* ── Share ──────────────────────────────────────────────── */
+  window.shareOrder = function() {
+    if (navigator.share) {
+      navigator.share({
+        title: 'Pesananku di rumahkita.id',
+        text: `Pesanan #RK-{{ '%05d'|format(id_trx) }} sudah dikonfirmasi! 🎉`,
+        url: window.location.href,
+      }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      Toast.show('Link pesanan disalin ke clipboard!', 'success');
+    }
+  };
+
+  /* ── Reorder ────────────────────────────────────────────── */
+  window.reorder = async function() {
+    Toast.show('Menambahkan semua produk ke keranjang...', 'default');
+    {% if items %}
+    for (const id of [{% for item in items %}{{ item.id_produk }},{% endfor %}]) {
+      await Cart.add(id, 1);
+    }
+    {% else %}
+    for (const id of [1, 2, 3]) { await Cart.add(id, 1); }
+    {% endif %}
+    setTimeout(() => window.location.href = "{{ url_for('keranjang') }}", 800);
+  };
+
+  /* ── Review modal ───────────────────────────────────────── */
+  let currentProductId  = null;
+  let currentStarRating = 0;
+
+  window.openReview = function(id, name) {
+    currentProductId  = id;
+    currentStarRating = 0;
+    document.getElementById('modal-product-name').textContent = name;
+    document.getElementById('review-text').value = '';
+    document.querySelectorAll('.star-btn').forEach(b => b.classList.remove('lit'));
+    document.getElementById('review-modal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  };
+
+  window.closeReview = function() {
+    document.getElementById('review-modal').classList.remove('open');
+    document.body.style.overflow = '';
+  };
+
+  window.setStar = function(n) {
+    currentStarRating = n;
+    document.querySelectorAll('.star-btn').forEach((b, i) => {
+      b.classList.toggle('lit', i < n);
+    });
+  };
+
+  window.submitReview = async function() {
+    if (!currentStarRating) {
+      Toast.show('Pilih rating bintang terlebih dahulu', 'error');
+      return;
+    }
+    const btn = document.getElementById('btn-submit-review');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Mengirim...';
+
+    try {
+      const res  = await fetch('/api/ulasan/tambah', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id_produk: currentProductId,
+          nilai:     currentStarRating,
+          komentar:  document.getElementById('review-text').value,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        Toast.show('Ulasan berhasil dikirim! ⭐', 'success');
+        closeReview();
+      } else {
+        Toast.show(data.msg || 'Gagal kirim ulasan', 'error');
+      }
+    } catch {
+      Toast.show('Koneksi bermasalah', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-send"></i> Kirim Ulasan';
+    }
+  };
+
+  // Close modal on backdrop click or ESC
+  document.getElementById('review-modal')?.addEventListener('click', e => {
+    if (e.target === document.getElementById('review-modal')) closeReview();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeReview();
+  });
+
+  /* ── Stagger timeline animation ─────────────────────────── */
+  document.querySelectorAll('.tl-item').forEach((item, i) => {
+    item.style.animationDelay = `${i * 0.09}s`;
+  });
+
+});
+</script>
+}
+{% endblock %}

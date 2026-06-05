@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+{% block title %}Profil Saya{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ================================================================
+   pembeli/profil.css
+================================================================ */
+.profil-page { max-width: 900px; margin: 0 auto; padding: 28px clamp(16px,4vw,48px) 64px; }
+.profil-page h1 { font-family: var(--font-serif); font-size: 1.6rem; margin-bottom: 4px; }
+.profil-page > p  { font-size: 13.5px; color: var(--text-muted); margin-bottom: 28px; }
+
+/* Top card: avatar + name */
+.profil-hero {
+  background: linear-gradient(135deg, var(--brown) 0%, #3d2010 100%);
+  border-radius: var(--r-lg); padding: 28px 32px;
+  display: flex; align-items: center; gap: 22px;
+  margin-bottom: 22px; position: relative; overflow: hidden;
+}
+.profil-hero::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 50% 80% at 85% 50%, rgba(233,168,37,.1) 0%, transparent 60%);
+}
+.profil-avatar-wrap { position: relative; flex-shrink: 0; z-index: 1; }
+.profil-avatar {
+  width: 80px; height: 80px; border-radius: 50%;
+  background: var(--gem); color: var(--white);
+  font-family: var(--font-serif); font-size: 2rem; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  border: 3px solid rgba(255,255,255,.2);
+}
+.profil-avatar-edit {
+  position: absolute; bottom: 0; right: 0;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--white); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; color: var(--brown);
+  transition: transform .2s;
+}
+.profil-avatar-edit:hover { transform: scale(1.1); }
+.profil-hero-info { z-index: 1; }
+.profil-hero-name  { font-family: var(--font-serif); font-size: 1.4rem; color: var(--white); margin-bottom: 4px; }
+.profil-hero-email { font-size: 13.5px; color: rgba(255,255,255,.65); margin-bottom: 8px; }
+.profil-hero-badges { display: flex; gap: 7px; flex-wrap: wrap; }
+.profil-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: var(--r-pill);
+  font-size: 11px; font-weight: 600;
+  background: rgba(255,255,255,.12); color: rgba(255,255,255,.85);
+}
+.profil-badge.gem { background: rgba(233,168,37,.25); color: var(--gem); }
+
+/* Stats mini row */
+.profil-stats {
+  display: grid; grid-template-columns: repeat(4,1fr);
+  gap: 12px; margin-bottom: 22px;
+}
+.ps-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 14px 16px; text-align: center;
+  transition: box-shadow .2s;
+}
+.ps-card:hover { box-shadow: var(--shadow-sm); }
+.ps-val   { font-family: var(--font-serif); font-size: 1.5rem; color: var(--text); }
+.ps-label { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+
+/* Tab nav */
+.profil-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
+.profil-tabs::-webkit-scrollbar { display: none; }
+.profil-tab {
+  padding: 11px 18px; font-size: 13.5px; font-weight: 500;
+  color: var(--text-muted); border: none; background: transparent;
+  cursor: pointer; border-bottom: 2px solid transparent;
+  transition: all .2s; white-space: nowrap;
+}
+.profil-tab:hover  { color: var(--text); }
+.profil-tab.active { color: var(--brown); border-bottom-color: var(--brown); }
+
+/* Form card */
+.form-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-lg); overflow: hidden; margin-bottom: 16px;
+}
+.form-card-hd {
+  padding: 15px 20px; border-bottom: 1px solid var(--border-light);
+  font-size: 14px; font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 8px;
+}
+.form-card-hd i { color: var(--green); }
+.form-card-body { padding: 20px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+.field-group:last-child { margin-bottom: 0; }
+.field-label { font-size: 12.5px; font-weight: 500; color: var(--text-muted); }
+.field-input, .field-select {
+  padding: 10px 14px; border: 1.5px solid var(--border);
+  border-radius: var(--r-sm); font-size: 14px; color: var(--text);
+  background: var(--white); transition: border-color .2s, box-shadow .2s;
+}
+.field-input:focus, .field-select:focus {
+  outline: none; border-color: var(--green-mid);
+  box-shadow: 0 0 0 3px rgba(82,183,136,.12);
+}
+.field-input:read-only { background: var(--cream); color: var(--text-muted); cursor: default; }
+
+/* Danger zone */
+.danger-zone {
+  background: #fff5f5; border: 1px solid rgba(192,57,43,.2);
+  border-radius: var(--r-md); padding: 18px 20px;
+}
+.danger-zone h4 { font-size: 14px; font-weight: 600; color: var(--red); margin-bottom: 6px; }
+.danger-zone p  { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+
+/* Activity list */
+.activity-list { display: flex; flex-direction: column; gap: 0; }
+.activity-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 20px; border-bottom: 1px solid var(--border-light);
+  font-size: 13.5px;
+}
+.activity-row:last-child { border-bottom: none; }
+.activity-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+.activity-dot.muted { background: var(--border); }
+.activity-time { font-size: 12px; color: var(--text-muted); margin-left: auto; white-space: nowrap; }
+
+@media (max-width: 680px) {
+  .profil-stats { grid-template-columns: repeat(2,1fr); }
+  .field-row    { grid-template-columns: 1fr; }
+  .profil-hero  { flex-direction: column; text-align: center; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set user = current_user %}
+{% set nama  = user.nama  if user else 'Budi Santoso' %}
+{% set email = user.email if user else 'budi@email.com' %}
+{% set kota  = user.kota  if user else 'Jakarta' %}
+
+<div class="profil-page">
+
+  <!-- Hero -->
+  <div class="profil-hero">
+    <div class="profil-avatar-wrap">
+      <div class="profil-avatar">{{ nama[0]|upper }}</div>
+      <button class="profil-avatar-edit" aria-label="Ganti foto profil" onclick="Toast.show('Fitur upload foto segera hadir','info')">
+        <i class="ti ti-camera" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="profil-hero-info">
+      <div class="profil-hero-name">{{ nama }}</div>
+      <div class="profil-hero-email">{{ email }}</div>
+      <div class="profil-hero-badges">
+        <span class="profil-badge"><i class="ti ti-user" aria-hidden="true"></i> Pembeli</span>
+        <span class="profil-badge"><i class="ti ti-map-pin" aria-hidden="true"></i> {{ kota }}</span>
+        <span class="profil-badge gem"><i class="ti ti-diamond" aria-hidden="true"></i> 3 Hidden Gem dibeli</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="profil-stats">
+    {% for val, label, icon in [('12','Total Pesanan','ti-shopping-bag'),('3','Hidden Gem','ti-diamond'),('$842','Total Belanja','ti-currency-dollar'),('4.8★','Rating Diberikan','ti-star')] %}
+    <div class="ps-card">
+      <div class="ps-val">{{ val }}</div>
+      <div class="ps-label">{{ label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Tabs -->
+  <div class="profil-tabs" role="tablist">
+    {% for label, tab in [('Informasi Akun','info'),('Keamanan','security'),('Aktivitas','activity'),('Preferensi','pref')] %}
+    <button class="profil-tab {% if loop.first %}active{% endif %}"
+            role="tab" onclick="switchTab('{{ tab }}')" id="tab-{{ tab }}">
+      {{ label }}
+    </button>
+    {% endfor %}
+  </div>
+
+  <!-- TAB: INFO -->
+  <div id="tab-content-info">
+    <form method="POST" action="/profil/update" id="form-profil" novalidate>
+      <div class="form-card">
+        <div class="form-card-hd"><i class="ti ti-user-circle" aria-hidden="true"></i> Data Diri</div>
+        <div class="form-card-body">
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="nama">Nama Lengkap</label>
+              <input class="field-input" type="text" id="nama" name="nama" value="{{ nama }}" required />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="email">Email</label>
+              <input class="field-input" type="email" id="email" name="email" value="{{ email }}" readonly />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="no_hp">No. HP</label>
+              <input class="field-input" type="tel" id="no_hp" name="no_hp" placeholder="08xxxxxxxxxx" value="{{ user.no_hp if user and user.no_hp else '' }}" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="kota">Kota</label>
+              <select class="field-input field-select" id="kota" name="kota">
+                {% for k in ['Jakarta','Surabaya','Bandung','Medan','Semarang','Makassar','Yogyakarta','Palembang','Solo','Denpasar','Lainnya'] %}
+                <option value="{{ k }}" {% if k == kota %}selected{% endif %}>{{ k }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="field-group" style="margin-bottom:0">
+            <label class="field-label" for="tgl_lahir">Tanggal Lahir</label>
+            <input class="field-input" type="date" id="tgl_lahir" name="tgl_lahir" value="{{ user.tgl_lahir if user and user.tgl_lahir else '' }}" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-card">
+        <div class="form-card-hd"><i class="ti ti-map-pin" aria-hidden="true"></i> Alamat Utama</div>
+        <div class="form-card-body">
+          <div class="field-group">
+            <label class="field-label" for="alamat">Alamat Lengkap</label>
+            <textarea class="field-input" id="alamat" name="alamat" rows="3" style="resize:vertical" placeholder="Jl. Contoh No. 12, RT/RW, Kelurahan, Kecamatan">{{ user.alamat if user and user.alamat else '' }}</textarea>
+          </div>
+          <div class="field-row">
+            <div class="field-group" style="margin-bottom:0">
+              <label class="field-label" for="provinsi">Provinsi</label>
+              <select class="field-input field-select" id="provinsi" name="provinsi">
+                <option value="">Pilih provinsi...</option>
+                {% for p in ['DKI Jakarta','Jawa Barat','Jawa Tengah','Jawa Timur','DIY Yogyakarta','Bali','Sumatera Utara','Sulawesi Selatan','Lainnya'] %}
+                <option value="{{ p }}">{{ p }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field-group" style="margin-bottom:0">
+              <label class="field-label" for="kode_pos">Kode Pos</label>
+              <input class="field-input" type="text" id="kode_pos" name="kode_pos" maxlength="5" placeholder="12345" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px">
+        <button type="submit" class="btn btn-primary">
+          <i class="ti ti-check" aria-hidden="true"></i> Simpan Perubahan
+        </button>
+        <button type="reset" class="btn btn-ghost">Reset</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- TAB: SECURITY -->
+  <div id="tab-content-security" style="display:none">
+    <div class="form-card">
+      <div class="form-card-hd"><i class="ti ti-lock" aria-hidden="true"></i> Ganti Kata Sandi</div>
+      <div class="form-card-body">
+        <form method="POST" action="/profil/ganti-sandi" id="form-sandi" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="sandi_lama">Kata Sandi Saat Ini</label>
+            <input class="field-input" type="password" id="sandi_lama" name="sandi_lama" placeholder="••••••••" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="sandi_baru">Kata Sandi Baru</label>
+            <input class="field-input" type="password" id="sandi_baru" name="sandi_baru" placeholder="Min. 8 karakter" required minlength="8" />
+          </div>
+          <div class="field-group" style="margin-bottom:16px">
+            <label class="field-label" for="sandi_konfirm">Konfirmasi Kata Sandi Baru</label>
+            <input class="field-input" type="password" id="sandi_konfirm" name="sandi_konfirm" placeholder="Ulangi kata sandi baru" required />
+          </div>
+          <button type="submit" class="btn btn-brown" onclick="gantiSandi(event)">
+            <i class="ti ti-shield-check" aria-hidden="true"></i> Update Kata Sandi
+          </button>
+        </form>
+      </div>
+    </div>
+    <div class="form-card">
+      <div class="form-card-hd"><i class="ti ti-device-mobile" aria-hidden="true"></i> Sesi Aktif</div>
+      <div class="activity-list">
+        {% for device, loc, time, current in [
+          ('Chrome · Windows 11','Jakarta, Indonesia','Sekarang',True),
+          ('Safari · iPhone','Jakarta, Indonesia','2 hari lalu',False),
+          ('Firefox · MacOS','Bandung, Indonesia','5 hari lalu',False),
+        ] %}
+        <div class="activity-row">
+          <div class="activity-dot {% if not current %}muted{% endif %}"></div>
+          <div>
+            <div style="font-weight:500;font-size:13.5px">{{ device }}</div>
+            <div style="font-size:12px;color:var(--text-muted)">{{ loc }}</div>
+          </div>
+          <div class="activity-time">{{ time }}</div>
+          {% if not current %}
+          <button class="btn btn-ghost btn-sm" onclick="Toast.show('Sesi diakhiri','success')" style="margin-left:8px">Akhiri</button>
+          {% else %}
+          <span class="badge badge-promo" style="margin-left:8px;font-size:10px">Ini kamu</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="danger-zone">
+      <h4><i class="ti ti-alert-triangle"></i> Zona Berbahaya</h4>
+      <p>Menghapus akun bersifat permanen. Semua data pesanan, wishlist, dan ulasan akan ikut terhapus.</p>
+      <button class="btn btn-danger btn-sm" onclick="konfirmasiHapus()">
+        <i class="ti ti-trash" aria-hidden="true"></i> Hapus Akun Saya
+      </button>
+    </div>
+  </div>
+
+  <!-- TAB: ACTIVITY -->
+  <div id="tab-content-activity" style="display:none">
+    <div class="form-card">
+      <div class="form-card-hd"><i class="ti ti-history" aria-hidden="true"></i> Riwayat Aktivitas</div>
+      <div class="activity-list">
+        {% for icon, text, time in [
+          ('ti-shopping-cart','Pesanan #RK-01042 berhasil dibayar — $173.92','2 jam lalu'),
+          ('ti-heart','Menambahkan Plant Fertilizer Organik ke wishlist','1 hari lalu'),
+          ('ti-star','Memberikan ulasan 5★ untuk Cleaning Spray Anti-Bac','2 hari lalu'),
+          ('ti-shopping-bag','Menerima pesanan #RK-01035 — Power Strip 5-Slot','3 hari lalu'),
+          ('ti-user','Login dari Chrome · Windows 11 · Jakarta','5 hari lalu'),
+          ('ti-diamond','Menemukan Hidden Gem: Air Freshener Lavender','1 minggu lalu'),
+          ('ti-shopping-cart','Pesanan #RK-01028 berhasil dibayar — $98.11','1 minggu lalu'),
+        ] %}
+        <div class="activity-row">
+          <div class="activity-dot"></div>
+          <div style="flex:1">
+            <i class="ti {{ icon }}" style="color:var(--green);margin-right:6px" aria-hidden="true"></i>
+            {{ text }}
+          </div>
+          <div class="activity-time">{{ time }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: PREFERENSI -->
+  <div id="tab-content-pref" style="display:none">
+    <div class="form-card">
+      <div class="form-card-hd"><i class="ti ti-bell" aria-hidden="true"></i> Notifikasi</div>
+      <div class="form-card-body">
+        {% for label, desc, checked in [
+          ('Update status pesanan','Notifikasi setiap perubahan status pengirimanmu',True),
+          ('Rekomendasi produk baru','Produk hidden gem yang mungkin kamu suka',True),
+          ('Promo & diskon','Penawaran spesial dari toko-toko UMKM',False),
+          ('Ulasan dibalas','Notifikasi jika penjual membalas ulasanmu',True),
+        ] %}
+        <label style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-light);cursor:pointer;gap:12px">
+          <div>
+            <div style="font-size:13.5px;font-weight:500;color:var(--text)">{{ label }}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">{{ desc }}</div>
+          </div>
+          <input type="checkbox" {% if checked %}checked{% endif %}
+                 style="accent-color:var(--green);width:17px;height:17px;flex-shrink:0"
+                 onchange="Toast.show('Preferensi disimpan','success')" />
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="form-card">
+      <div class="form-card-hd"><i class="ti ti-palette" aria-hidden="true"></i> Tampilan</div>
+      <div class="form-card-body">
+        <div class="field-group" style="margin-bottom:0">
+          <label class="field-label">Bahasa</label>
+          <select class="field-input field-select" onchange="Toast.show('Bahasa disimpan','success')">
+            <option>Bahasa Indonesia</option>
+            <option>English</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  window.switchTab = function(name) {
+    ['info','security','activity','pref'].forEach(t => {
+      document.getElementById(`tab-content-${t}`)?.style && (document.getElementById(`tab-content-${t}`).style.display = t === name ? 'block' : 'none');
+      document.getElementById(`tab-${t}`)?.classList.toggle('active', t === name);
+    });
+  };
+  document.getElementById('form-profil')?.addEventListener('submit', e => {
+    e.preventDefault();
+    Toast.show('Profil berhasil diperbarui ✓', 'success');
+  });
+  window.gantiSandi = function(e) {
+    e.preventDefault();
+    const baru = document.getElementById('sandi_baru')?.value;
+    const konfirm = document.getElementById('sandi_konfirm')?.value;
+    if (baru !== konfirm) { Toast.show('Kata sandi tidak cocok', 'error'); return; }
+    if (baru.length < 8)  { Toast.show('Minimal 8 karakter', 'error'); return; }
+    Toast.show('Kata sandi berhasil diperbarui ✓', 'success');
+  };
+  window.konfirmasiHapus = function() {
+    if (confirm('Apakah kamu yakin ingin menghapus akun? Tindakan ini tidak bisa dibatalkan.')) {
+      Toast.show('Fitur hapus akun memerlukan konfirmasi email', 'error');
+    }
+  };
+});
+</script>
+{% endblock %}

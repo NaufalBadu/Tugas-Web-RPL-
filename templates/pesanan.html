@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block title %}Pesanan Saya{% endblock %}
+
+{% block extra_css %}
+<style>
+.pesanan-page { max-width: 900px; margin: 0 auto; padding: 28px clamp(16px,4vw,48px) 64px; }
+.pesanan-page h1 { font-family: var(--font-serif); font-size: 1.6rem; margin-bottom: 4px; }
+.pesanan-page > p { font-size: 13.5px; color: var(--text-muted); margin-bottom: 24px; }
+
+/* Filter tabs */
+.filter-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
+.filter-tabs::-webkit-scrollbar { display: none; }
+.filter-tab {
+  padding: 10px 18px; font-size: 13.5px; font-weight: 500;
+  color: var(--text-muted); border: none; background: transparent;
+  cursor: pointer; border-bottom: 2px solid transparent;
+  transition: all .2s; white-space: nowrap; display: flex; align-items: center; gap: 6px;
+}
+.filter-tab:hover { color: var(--text); }
+.filter-tab.active { color: var(--brown); border-bottom-color: var(--brown); }
+.filter-tab-badge {
+  min-width: 18px; height: 18px; border-radius: var(--r-pill);
+  background: var(--cream-dark); color: var(--text-muted);
+  font-size: 10px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 4px;
+}
+.filter-tab.active .filter-tab-badge { background: var(--brown); color: var(--white); }
+
+/* Search bar */
+.pesanan-search-wrap { position: relative; margin-bottom: 16px; }
+.pesanan-search {
+  width: 100%; padding: 10px 16px 10px 40px;
+  border: 1.5px solid var(--border); border-radius: var(--r-pill);
+  font-size: 14px; color: var(--text); background: var(--white);
+  transition: border-color .2s;
+}
+.pesanan-search:focus { outline: none; border-color: var(--green-mid); }
+.pesanan-search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 15px; pointer-events: none; }
+
+/* Order card */
+.order-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-lg); overflow: hidden; margin-bottom: 14px;
+  transition: box-shadow .22s;
+}
+.order-card:hover { box-shadow: var(--shadow-sm); }
+.order-card-hd {
+  padding: 13px 18px;
+  background: var(--cream); border-bottom: 1px solid var(--border-light);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+}
+.order-id    { font-family: monospace; font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.order-date  { font-size: 12px; color: var(--text-muted); }
+.order-card-body { padding: 14px 18px; }
+.order-items { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.order-item-row { display: flex; align-items: center; gap: 12px; }
+.oi-img {
+  width: 50px; height: 50px; flex-shrink: 0;
+  background: var(--cream-dark); border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+  position: relative;
+}
+.oi-qty {
+  position: absolute; top: -5px; right: -5px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--brown); color: var(--white);
+  font-size: 9px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.oi-name  { font-size: 13.5px; font-weight: 500; color: var(--text); }
+.oi-store { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.oi-price { font-size: 13.5px; font-weight: 600; color: var(--green); margin-left: auto; flex-shrink: 0; }
+
+/* Order footer */
+.order-card-ft {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px;
+  padding-top: 12px; border-top: 1px solid var(--border-light);
+}
+.order-total-wrap { font-size: 13px; color: var(--text-muted); }
+.order-total { font-size: 15px; font-weight: 700; color: var(--green); }
+.order-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.oa-btn {
+  padding: 7px 14px; border-radius: var(--r-pill);
+  font-size: 12.5px; font-weight: 500; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--white); color: var(--text-muted);
+  transition: all .18s; display: inline-flex; align-items: center; gap: 5px;
+}
+.oa-btn:hover { border-color: var(--green); color: var(--green); }
+.oa-btn.primary { background: var(--green); border-color: var(--green); color: var(--white); }
+.oa-btn.primary:hover { background: #225a3f; }
+
+/* Status pill */
+.status-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: var(--r-pill);
+  font-size: 11.5px; font-weight: 600;
+}
+.pill-g { background: var(--green-pale); color: var(--green); }
+.pill-y { background: var(--gem-pale);   color: #7a5000; }
+.pill-b { background: #EFF6FF;           color: #2563EB; }
+.pill-m { background: var(--cream-dark); color: var(--text-muted); }
+.pill-r { background: #fde8e6;           color: var(--red); }
+
+/* Empty state */
+.empty-state { text-align: center; padding: 56px 20px; color: var(--text-muted); }
+.empty-state-icon { font-size: 64px; margin-bottom: 16px; }
+.empty-state h3   { font-size: 1.1rem; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+
+@media (max-width: 580px) {
+  .order-card-hd { flex-direction: column; align-items: flex-start; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set demo_orders = [
+  (1042,'#RK-01042','1 Jun 2025','dibayar','diproses',
+    [('🧹','Cleaning Spray Anti-Bac x2','Toko Bersih Jakarta',173.92)]),
+  (1038,'#RK-01038','30 Mei 2025','dibayar','dikirim',
+    [('🌿','Plant Fertilizer Organik x1','Kebun Asri Bandung',54.20)]),
+  (1035,'#RK-01035','29 Mei 2025','selesai','selesai',
+    [('🔌','Power Strip 5-Slot x1','SafePower ID',65.55),
+     ('🌸','Air Freshener Lavender x1','Toko Bersih Jakarta',45.80)]),
+  (1031,'#RK-01031','25 Mei 2025','selesai','selesai',
+    [('🌸','Air Freshener Lavender x2','Wangi Indonesia',91.60)]),
+  (1028,'#RK-01028','20 Mei 2025','selesai','selesai',
+    [('💡','Extension Cord 5m x1','SafePower ID',98.11)]),
+] %}
+{% set render = transaksi_list if transaksi_list else demo_orders %}
+
+<div class="pesanan-page">
+  <h1>Pesanan Saya</h1>
+  <p>Semua riwayat transaksi kamu di rumahkita.id</p>
+
+  <!-- Filter tabs -->
+  <div class="filter-tabs" role="tablist" aria-label="Filter status pesanan">
+    {% for label, key, count in [
+      ('Semua','all',5),('Diproses','diproses',1),('Dikirim','dikirim',1),
+      ('Selesai','selesai',3),('Dibatalkan','batal',0)
+    ] %}
+    <button class="filter-tab {% if loop.first %}active{% endif %}"
+            role="tab" onclick="filterOrders('{{ key }}')" id="ftab-{{ key }}">
+      {{ label }}
+      <span class="filter-tab-badge">{{ count }}</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  <!-- Search -->
+  <div class="pesanan-search-wrap">
+    <i class="ti ti-search pesanan-search-icon" aria-hidden="true"></i>
+    <input class="pesanan-search" type="search" id="order-search"
+           placeholder="Cari nomor pesanan atau nama produk..."
+           aria-label="Cari pesanan" />
+  </div>
+
+  <!-- Orders list -->
+  <div id="orders-list">
+    {% for item in render %}
+      {% if transaksi_list %}
+        {% set id_trx   = item.id_transaksi %}
+        {% set no       = '#RK-%05d'|format(item.id_transaksi) %}
+        {% set tgl      = item.tanggal|string|truncate(10,true,'') %}
+        {% set status   = item.status %}
+        {% set pes_stat = item.status_pesanan or 'diproses' %}
+        {% set items_   = [] %}
+      {% else %}
+        {% set id_trx   = item[0] %}
+        {% set no       = item[1] %}
+        {% set tgl      = item[2] %}
+        {% set status   = item[3] %}
+        {% set pes_stat = item[4] %}
+        {% set items_   = item[5] %}
+      {% endif %}
+
+    <div class="order-card" data-status="{{ pes_stat }}" data-id="{{ no }}">
+      <div class="order-card-hd">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="order-id">{{ no }}</span>
+          <span class="order-date"><i class="ti ti-calendar" style="font-size:12px"></i> {{ tgl }}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          {% if pes_stat == 'diproses' or status == 'dibayar' %}
+            <span class="status-pill pill-y">⏳ Diproses</span>
+          {% elif pes_stat == 'dikirim' %}
+            <span class="status-pill pill-b">🚚 Dikirim</span>
+          {% elif pes_stat == 'selesai' or status == 'selesai' %}
+            <span class="status-pill pill-g">✓ Selesai</span>
+          {% elif status == 'dibatalkan' %}
+            <span class="status-pill pill-r">✕ Dibatalkan</span>
+          {% else %}
+            <span class="status-pill pill-m">{{ status }}</span>
+          {% endif %}
+          <a href="/pesanan/{{ id_trx }}" style="font-size:12.5px;color:var(--green);font-weight:500">Lacak →</a>
+        </div>
+      </div>
+
+      <div class="order-card-body">
+        <div class="order-items">
+          {% if items_ %}
+            {% for emoji, name, store, price in items_ %}
+            <div class="order-item-row">
+              <div class="oi-img" aria-hidden="true">{{ emoji }}</div>
+              <div style="flex:1;min-width:0">
+                <div class="oi-name">{{ name }}</div>
+                <div class="oi-store">{{ store }}</div>
+              </div>
+              <div class="oi-price">${{ '%.2f'|format(price) }}</div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="order-item-row">
+              <div class="oi-img" aria-hidden="true">📦<div class="oi-qty">1</div></div>
+              <div style="flex:1"><div class="oi-name">Produk pesanan</div></div>
+              <div class="oi-price">${{ '%.2f'|format(item.total_usd if transaksi_list else 0) }}</div>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="order-card-ft">
+          <div class="order-total-wrap">
+            Total:
+            <span class="order-total">
+              ${{ '%.2f'|format(items_|sum(attribute=3) if items_ else (item.total_usd if transaksi_list else 0)) }}
+            </span>
+          </div>
+          <div class="order-actions">
+            <a href="/pesanan/{{ id_trx }}" class="oa-btn">
+              <i class="ti ti-package" aria-hidden="true"></i> Detail
+            </a>
+            {% if pes_stat == 'selesai' or status == 'selesai' %}
+            <button class="oa-btn" onclick="Toast.show('Menambahkan ulang ke keranjang...','default');setTimeout(()=>Toast.show('Produk ditambahkan! 🛍','success'),800)">
+              <i class="ti ti-refresh" aria-hidden="true"></i> Beli Lagi
+            </button>
+            {% endif %}
+            {% if pes_stat in ['diproses','dikirim'] %}
+            <button class="oa-btn" onclick="Toast.show('Fitur komplain segera hadir','info')">
+              <i class="ti ti-alert-circle" aria-hidden="true"></i> Komplain
+            </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="empty-state hidden" id="empty-state">
+    <div class="empty-state-icon">📭</div>
+    <h3>Tidak ada pesanan ditemukan</h3>
+    <p>Coba filter atau kata kunci yang berbeda</p>
+    <a href="{{ url_for('cari') }}" class="btn btn-primary" style="margin-top:16px">
+      <i class="ti ti-search"></i> Mulai Belanja
+    </a>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  window.filterOrders = function(key) {
+    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(`ftab-${key}`)?.classList.add('active');
+    let visible = 0;
+    document.querySelectorAll('.order-card').forEach(card => {
+      const match = key === 'all' || card.dataset.status === key || (key === 'batal' && card.dataset.status === 'dibatalkan');
+      card.style.display = match ? 'block' : 'none';
+      if (match) visible++;
+    });
+    document.getElementById('empty-state')?.classList.toggle('hidden', visible > 0);
+  };
+
+  document.getElementById('order-search')?.addEventListener('input', function() {
+    const q = this.value.toLowerCase();
+    let visible = 0;
+    document.querySelectorAll('.order-card').forEach(card => {
+      const text = card.textContent.toLowerCase();
+      const show = !q || text.includes(q);
+      card.style.display = show ? 'block' : 'none';
+      if (show) visible++;
+    });
+    document.getElementById('empty-state')?.classList.toggle('hidden', visible > 0);
+  });
+
+  // Stagger
+  document.querySelectorAll('.order-card').forEach((c, i) => {
+    c.style.opacity = '0'; c.style.transform = 'translateY(14px)';
+    c.style.transition = `opacity .36s ease ${i*.07}s, transform .36s ease ${i*.07}s`;
+    setTimeout(() => { c.style.opacity='1'; c.style.transform='translateY(0)'; }, 50+i*70);
+  });
+});
+</script>
+{% endblock %}

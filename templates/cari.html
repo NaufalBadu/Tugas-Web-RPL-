@@ -1,0 +1,573 @@
+{% extends "base.html" %}
+{% block title %}Cari Produk{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── Search page layout ─────────────────────────────────── */
+.cari-wrap { display: flex; min-height: calc(100vh - var(--nav-h)); }
+
+/* Sidebar */
+.cari-sidebar {
+  width: 240px; min-width: 240px;
+  background: var(--white);
+  border-right: 1px solid var(--border);
+  padding: 20px 16px;
+  position: sticky; top: var(--nav-h);
+  height: calc(100vh - var(--nav-h));
+  overflow-y: auto; scrollbar-width: thin;
+}
+.filter-section { margin-bottom: 24px; }
+.filter-label {
+  font-size: 10.5px; font-weight: 700;
+  letter-spacing: .07em; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 8px;
+  display: block;
+}
+.filter-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 10px; border-radius: var(--r-sm);
+  font-size: 13.5px; color: var(--text);
+  cursor: pointer; transition: background .18s;
+  border: none; background: transparent;
+  width: 100%; text-align: left;
+}
+.filter-item:hover  { background: var(--cream-dark); }
+.filter-item.active { background: var(--cream-dark); color: var(--brown); font-weight: 500; }
+.filter-count { font-size: 11px; color: var(--text-muted); }
+.filter-check {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px; font-size: 13.5px; cursor: pointer;
+  color: var(--text); border-radius: var(--r-sm);
+  transition: background .18s;
+}
+.filter-check:hover { background: var(--cream-dark); }
+.filter-check input[type=checkbox] { accent-color: var(--green); width: 15px; height: 15px; flex-shrink: 0; }
+.filter-divider { height: 1px; background: var(--border-light); margin: 4px 0; }
+.price-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.price-input {
+  padding: 7px 9px; border: 1.5px solid var(--border);
+  border-radius: var(--r-sm); font-size: 13px; color: var(--text);
+  background: var(--white); width: 100%;
+}
+.price-input:focus { outline: none; border-color: var(--green-mid); }
+.filter-reset {
+  width: 100%; padding: 8px; border-radius: var(--r-pill);
+  border: 1.5px solid var(--border); background: transparent;
+  font-size: 13px; color: var(--text-muted); cursor: pointer;
+  transition: all .18s; margin-top: 4px;
+}
+.filter-reset:hover { border-color: var(--red); color: var(--red); }
+
+/* Main content */
+.cari-main { flex: 1; padding: 20px clamp(12px,3vw,32px); min-width: 0; }
+
+/* Search hero bar */
+.search-hero {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.search-hero-input-wrap { flex: 1; min-width: 200px; position: relative; }
+.search-hero-input {
+  width: 100%; padding: 10px 16px 10px 40px;
+  border: 1.5px solid var(--border); border-radius: var(--r-pill);
+  font-size: 14px; color: var(--text); background: var(--cream);
+  transition: border-color .2s, box-shadow .2s;
+}
+.search-hero-input:focus { outline: none; border-color: var(--green-mid); box-shadow: 0 0 0 3px rgba(82,183,136,.12); background: var(--white); }
+.search-hero-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 15px; pointer-events: none; }
+.search-hero-btn {
+  padding: 10px 22px; background: var(--green); color: var(--white);
+  border: none; border-radius: var(--r-pill); font-size: 14px; font-weight: 500;
+  cursor: pointer; transition: background .2s; white-space: nowrap;
+}
+.search-hero-btn:hover { background: #225a3f; }
+
+/* Active filters chips */
+.active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.active-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: var(--r-pill);
+  background: var(--cream-dark); border: 1px solid var(--border);
+  font-size: 12.5px; color: var(--text);
+}
+.active-chip button { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 0; }
+.active-chip button:hover { color: var(--red); }
+
+/* Topbar: count + sort */
+.cari-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+}
+.cari-count { font-size: 13.5px; color: var(--text-muted); }
+.cari-count strong { color: var(--text); }
+.cari-sort-wrap { display: flex; align-items: center; gap: 8px; }
+.cari-sort-label { font-size: 13px; color: var(--text-muted); }
+.cari-sort {
+  padding: 7px 12px; border: 1.5px solid var(--border);
+  border-radius: var(--r-sm); font-size: 13px; background: var(--white);
+  color: var(--text); cursor: pointer;
+}
+.cari-sort:focus { outline: none; border-color: var(--green-mid); }
+
+/* Grid view toggle */
+.view-toggle { display: flex; gap: 4px; }
+.view-btn {
+  width: 32px; height: 32px; border-radius: var(--r-sm);
+  border: 1.5px solid var(--border); background: var(--white);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: var(--text-muted); cursor: pointer;
+  transition: all .18s;
+}
+.view-btn.active { background: var(--green); border-color: var(--green); color: var(--white); }
+
+/* Product grids */
+.cari-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 14px;
+}
+.cari-grid.list-view { grid-template-columns: 1fr; }
+
+/* Product card */
+.pc {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-md); overflow: hidden; cursor: pointer;
+  transition: transform .28s var(--ease), box-shadow .28s var(--ease);
+  display: flex; flex-direction: column; position: relative;
+}
+.pc:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.pc-img {
+  height: 185px; background: var(--cream-dark);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 52px; position: relative; overflow: hidden;
+}
+.pc-img img { width:100%; height:100%; object-fit:cover; transition: transform .38s; }
+.pc:hover .pc-img img { transform: scale(1.06); }
+.pc-badges { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
+.pc-wish {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(255,255,255,.88); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: var(--text-muted); transition: color .2s, transform .2s;
+}
+.pc-wish:hover { color: var(--red); transform: scale(1.1); }
+.pc-wish.active { color: var(--red); }
+.pc-body { padding: 11px 13px 14px; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.pc-store { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 500; }
+.pc-name { font-size: 13.5px; font-weight: 500; color: var(--text); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pc-sub { font-size: 11.5px; color: var(--text-muted); }
+.pc-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; }
+.pc-price { font-size: 14.5px; font-weight: 600; color: var(--green); }
+.pc-rating { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--text-muted); }
+.pc-rating i { color: var(--gem); font-size: 11px; }
+.pc-add {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--green); color: var(--white); border: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; cursor: pointer; transition: background .2s, transform .15s; flex-shrink: 0;
+}
+.pc-add:hover { background: var(--brown); transform: scale(1.08); }
+.pc.is-gem { border-color: rgba(233,168,37,.4); }
+.pc.is-gem::after { content:''; position:absolute; inset:0; border-radius:var(--r-md); pointer-events:none; box-shadow: inset 0 0 0 1.5px rgba(233,168,37,.3); }
+
+/* List view card */
+.cari-grid.list-view .pc { flex-direction: row; height: 130px; }
+.cari-grid.list-view .pc-img { width: 130px; min-width: 130px; height: 100%; border-radius: 0; font-size: 44px; }
+.cari-grid.list-view .pc-body { flex-direction: row; align-items: center; padding: 12px 16px; gap: 0; }
+.cari-grid.list-view .pc-left { flex: 1; }
+.cari-grid.list-view .pc-bottom { flex-direction: column; align-items: flex-end; gap: 8px; margin-top: 0; margin-left: 12px; }
+.cari-grid.list-view .pc-add { width: 34px; height: 34px; font-size: 18px; }
+
+/* Empty state */
+.empty-state {
+  text-align: center; padding: 64px 20px;
+  color: var(--text-muted);
+}
+.empty-icon { font-size: 64px; margin-bottom: 16px; }
+.empty-state h3 { font-size: 1.1rem; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+
+/* Pagination */
+.pagination {
+  display: flex; justify-content: center; align-items: center;
+  gap: 6px; margin-top: 32px; padding-bottom: 48px; flex-wrap: wrap;
+}
+.page-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 1.5px solid var(--border); background: var(--white);
+  font-size: 13.5px; color: var(--text); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .18s;
+}
+.page-btn:hover { border-color: var(--green); color: var(--green); }
+.page-btn.active { background: var(--green); border-color: var(--green); color: var(--white); }
+.page-btn:disabled { opacity: .35; pointer-events: none; }
+
+/* Mobile filter toggle */
+.mobile-filter-btn {
+  display: none; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: var(--r-pill);
+  border: 1.5px solid var(--border); background: var(--white);
+  font-size: 13.5px; cursor: pointer; transition: all .18s;
+}
+.mobile-filter-btn:hover { border-color: var(--green); color: var(--green); }
+
+/* Mobile sidebar drawer */
+.sidebar-overlay {
+  display: none; position: fixed; inset: 0; z-index: 700;
+  background: rgba(0,0,0,.45); opacity: 0; transition: opacity .25s;
+}
+.sidebar-overlay.open { display: block; opacity: 1; }
+.cari-sidebar.mobile-open { transform: translateX(0) !important; }
+
+@media (max-width: 768px) {
+  .cari-sidebar {
+    position: fixed; top: var(--nav-h); left: 0; z-index: 750;
+    height: calc(100vh - var(--nav-h));
+    transform: translateX(-100%);
+    transition: transform .3s var(--ease);
+    box-shadow: var(--shadow-lg);
+  }
+  .mobile-filter-btn { display: flex; }
+  .cari-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+}
+@media (max-width: 380px) {
+  .cari-grid { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cari-wrap">
+
+  <!-- SIDEBAR OVERLAY (mobile) -->
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- SIDEBAR FILTER -->
+  <aside class="cari-sidebar" id="cari-sidebar" aria-label="Filter produk">
+
+    <div class="filter-section">
+      <span class="filter-label">Kategori</span>
+      {% for cat, count in [
+        ('Semua','10.000'), ('Cleaning Supplies','5.400'),
+        ('Household Items','2.000'), ('Garden & Outdoor','1.800'), ('Condiments','800')
+      ] %}
+      <button class="filter-item {% if (request.args.get('kategori') == cat) or (cat == 'Semua' and not request.args.get('kategori')) %}active{% endif %}"
+              data-cat="{{ cat }}" onclick="filterCat(this)">
+        {{ cat }} <span class="filter-count">{{ count }}</span>
+      </button>
+      {% endfor %}
+    </div>
+
+    <div class="filter-divider"></div>
+
+    <div class="filter-section" style="margin-top:20px">
+      <span class="filter-label">Subkategori</span>
+      {% for sub in ['Cleaning Supplies','Electrical Supplies','Paper Products','Cleaning Tools','Home Appliances','Waste Management','Cooking Essentials','Garden Equipment','Home Fragrance'] %}
+      <label class="filter-check">
+        <input type="checkbox" value="{{ sub }}"
+               {% if request.args.get('sub') == sub %}checked{% endif %}
+               onchange="filterSub(this)" />
+        {{ sub }}
+      </label>
+      {% endfor %}
+    </div>
+
+    <div class="filter-divider"></div>
+
+    <div class="filter-section" style="margin-top:20px">
+      <span class="filter-label">Harga (USD)</span>
+      <div class="price-inputs">
+        <input class="price-input" type="number" placeholder="Min" id="price-min"
+               value="{{ request.args.get('min_price', '') }}" min="0" />
+        <input class="price-input" type="number" placeholder="Max" id="price-max"
+               value="{{ request.args.get('max_price', '') }}" min="0" />
+      </div>
+      <button class="btn btn-primary btn-sm w-full" style="margin-top:8px;border-radius:var(--r-pill);width:100%;justify-content:center;"
+              onclick="applyPrice()">Terapkan Harga</button>
+    </div>
+
+    <div class="filter-divider"></div>
+
+    <div class="filter-section" style="margin-top:20px">
+      <span class="filter-label">Tampilkan</span>
+      <label class="filter-check">
+        <input type="checkbox" id="chk-gem"
+               {% if request.args.get('hidden_gem') %}checked{% endif %}
+               onchange="filterGem(this)" />
+        ✦ Hidden Gem saja
+      </label>
+      <label class="filter-check">
+        <input type="checkbox" id="chk-promo"
+               {% if request.args.get('promo') %}checked{% endif %}
+               onchange="filterPromo(this)" />
+        🏷 Ada Promo
+      </label>
+      <label class="filter-check">
+        <input type="checkbox" id="chk-stock"
+               {% if request.args.get('stok') %}checked{% endif %}
+               onchange="filterStok(this)" />
+        ✅ Stok tersedia
+      </label>
+    </div>
+
+    <button class="filter-reset" onclick="resetFilters()">
+      <i class="ti ti-refresh"></i> Reset semua filter
+    </button>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="cari-main">
+
+    <!-- Search bar -->
+    <div class="search-hero">
+      <div class="search-hero-input-wrap">
+        <i class="ti ti-search search-hero-icon" aria-hidden="true"></i>
+        <input class="search-hero-input" type="search" id="search-q"
+               placeholder="Cari produk... (contoh: cleaning spray, trash can)"
+               value="{{ request.args.get('q', '') }}"
+               autocomplete="off" aria-label="Kata kunci pencarian" />
+      </div>
+      <button class="search-hero-btn" onclick="doSearch()">
+        <i class="ti ti-search"></i> Cari
+      </button>
+      <!-- Mobile filter toggle -->
+      <button class="mobile-filter-btn" id="mobile-filter-btn" aria-label="Buka filter">
+        <i class="ti ti-adjustments-horizontal"></i> Filter
+      </button>
+    </div>
+
+    <!-- Active filter chips -->
+    <div class="active-filters" id="active-filters" aria-label="Filter aktif">
+      {% if request.args.get('q') %}
+      <span class="active-chip">
+        "{{ request.args.get('q') }}"
+        <button onclick="removeFilter('q')" aria-label="Hapus filter kata kunci">×</button>
+      </span>
+      {% endif %}
+      {% if request.args.get('kategori') %}
+      <span class="active-chip">
+        {{ request.args.get('kategori') }}
+        <button onclick="removeFilter('kategori')" aria-label="Hapus filter kategori">×</button>
+      </span>
+      {% endif %}
+      {% if request.args.get('hidden_gem') %}
+      <span class="active-chip">✦ Hidden Gem
+        <button onclick="removeFilter('hidden_gem')" aria-label="Hapus filter hidden gem">×</button>
+      </span>
+      {% endif %}
+      {% if request.args.get('min_price') or request.args.get('max_price') %}
+      <span class="active-chip">
+        ${{ request.args.get('min_price','0') }} – ${{ request.args.get('max_price','∞') }}
+        <button onclick="removeFilter('min_price');removeFilter('max_price')" aria-label="Hapus filter harga">×</button>
+      </span>
+      {% endif %}
+    </div>
+
+    <!-- Topbar -->
+    <div class="cari-topbar">
+      <div class="cari-count">
+        Menampilkan <strong>{{ total_produk if total_produk else '10.000' }}</strong> produk
+        {% if request.args.get('q') %}untuk "<em>{{ request.args.get('q') }}</em>"{% endif %}
+      </div>
+      <div class="cari-sort-wrap">
+        <span class="cari-sort-label">Urutkan:</span>
+        <select class="cari-sort" id="sort-select" aria-label="Urutkan produk">
+          <option value="rekomendasi" {% if request.args.get('sort','rekomendasi')=='rekomendasi' %}selected{% endif %}>Rekomendasi</option>
+          <option value="terlaris"   {% if request.args.get('sort')=='terlaris' %}selected{% endif %}>Terlaris</option>
+          <option value="terbaru"    {% if request.args.get('sort')=='terbaru' %}selected{% endif %}>Terbaru</option>
+          <option value="harga_asc"  {% if request.args.get('sort')=='harga_asc' %}selected{% endif %}>Harga ↑</option>
+          <option value="harga_desc" {% if request.args.get('sort')=='harga_desc' %}selected{% endif %}>Harga ↓</option>
+          <option value="rating"     {% if request.args.get('sort')=='rating' %}selected{% endif %}>Rating</option>
+        </select>
+        <div class="view-toggle" role="group" aria-label="Tampilan grid">
+          <button class="view-btn active" id="btn-grid" title="Grid" aria-pressed="true"><i class="ti ti-layout-grid"></i></button>
+          <button class="view-btn" id="btn-list" title="List" aria-pressed="false"><i class="ti ti-layout-list"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product grid -->
+    <div class="cari-grid" id="product-grid" role="list" aria-label="Hasil pencarian produk">
+      {% set prods = produk_list if produk_list else [] %}
+      {% set demo = [
+        ('🧹','Cleaning Spray Anti-Bac','Toko Bersih Jakarta','Cleaning Supplies','$86.96','4.7','128',True),
+        ('💡','Extension Cord 5m','ElekTrend Surabaya','Electrical Supplies','$98.11','4.5','94',False),
+        ('🌿','Plant Fertilizer Organik','Kebun Asri Bandung','Gardening Supplies','$54.20','4.8','211',True),
+        ('🪣','Trash Can Pedal 20L','Rumah Indah Solo','Waste Management','$66.33','4.3','87',False),
+        ('🧽','Sponge Anti-Kuman 3pcs','Bersih Jaya Yogya','Cleaning Supplies','$73.64','4.6','156',True),
+        ('🌸','Air Freshener Diffuser','Wangi Indonesia','Home Fragrance','$45.80','4.9','302',False),
+        ('🔌','Power Strip 5-Slot','SafePower ID','Electrical Supplies','$65.55','4.4','73',True),
+        ('🧴','Laundry Detergent 2kg','Bersih Cemerlang','Cleaning Supplies','$22.04','4.2','189',False),
+        ('🌿','Garden Hose 15m','Kebun Raya Store','Garden Tools','$89.99','4.6','12',False),
+        ('🧺','Laundry Bag Mesh','Cuci Bersih Shop','Cleaning Tools','$34.50','4.8','5',True),
+        ('🔆','LED Bulb Daylight 12W','Terang Cahaya','Electrical Supplies','$15.99','4.3','28',False),
+        ('🧻','Paper Towel Jumbo','Kertas Nusantara','Paper Products','$46.49','4.5','31',False),
+        ('🫧','Dish Soap Lemon 1L','Bersih Kilap','Cleaning Supplies','$63.13','4.7','18',True),
+        ('🪴','Pot Tanah Liat Ukir','Gerabah Jaya','Gardening Supplies','$77.00','5.0','3',True),
+        ('🧼','Laundry Detergent Eco','Green Clean','Cleaning Supplies','$52.80','4.4','44',False),
+        ('🌡️','Vacuum Cleaner Mini','TechHome ID','Home Appliances','$11.61','4.2','7',False),
+        ('🪠','Sikat WC Premium','Clean Pro','Cleaning Tools','$22.00','4.5','62',False),
+        ('🌱','Pupuk Kompos Organik','Alam Subur','Gardening Supplies','$38.75','4.7','29',True),
+        ('🔋','Baterai AA Rechargeable','PowerCell ID','Electrical Supplies','$44.90','4.6','83',False),
+        ('🧷','Hanger Baju Stainless','Home Organizer','Household Items','$29.50','4.3','117',False),
+      ] %}
+
+      {% if prods %}
+        {% for p in prods %}
+        <article class="pc {% if p.adalah_hidden_gem %}is-gem{% endif %}"
+                 role="listitem" data-href="{{ url_for('produk_detail', id=p.id_produk) }}">
+          <div class="pc-img">
+            <div style="font-size:52px">{{ p.emoji or '📦' }}</div>
+            <div class="pc-badges">{% if p.adalah_hidden_gem %}<span class="badge badge-gem">✦ Gem</span>{% endif %}</div>
+            <button class="pc-wish" data-wish="{{ p.id_produk }}" aria-label="Wishlist"><i class="ti ti-heart" aria-hidden="true"></i></button>
+          </div>
+          <div class="pc-body">
+            <div class="pc-left">
+              <div class="pc-store">{{ p.nama_toko }}</div>
+              <div class="pc-name">{{ p.nama_produk }}</div>
+              <div class="pc-sub">{{ p.subkategori }}</div>
+            </div>
+            <div class="pc-bottom">
+              <div class="pc-price">${{ '%.2f'|format(p.harga_usd) }}</div>
+              <div class="pc-rating"><i class="ti ti-star-filled" aria-hidden="true"></i> {{ '%.1f'|format(p.rata_ulasan or 4.5) }}</div>
+              <button class="pc-add" data-add-cart="{{ p.id_produk }}" aria-label="Tambah ke keranjang"><i class="ti ti-plus" aria-hidden="true"></i></button>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      {% else %}
+        {% for emoji,name,store,sub,price,rating,sold,gem in demo %}
+        <article class="pc {% if gem %}is-gem{% endif %}" role="listitem" data-href="/produk/{{ loop.index }}">
+          <div class="pc-img">
+            <div style="font-size:52px" aria-hidden="true">{{ emoji }}</div>
+            <div class="pc-badges">{% if gem %}<span class="badge badge-gem">✦ Gem</span>{% endif %}</div>
+            <button class="pc-wish" data-wish="{{ loop.index }}" aria-label="Wishlist"><i class="ti ti-heart" aria-hidden="true"></i></button>
+          </div>
+          <div class="pc-body">
+            <div class="pc-left">
+              <div class="pc-store">{{ store }}</div>
+              <div class="pc-name">{{ name }}</div>
+              <div class="pc-sub">{{ sub }}</div>
+            </div>
+            <div class="pc-bottom">
+              <div class="pc-price">{{ price }}</div>
+              <div class="pc-rating"><i class="ti ti-star-filled" aria-hidden="true"></i> {{ rating }} <span>({{ sold }})</span></div>
+              <button class="pc-add" data-add-cart="{{ loop.index }}" aria-label="Tambah ke keranjang"><i class="ti ti-plus" aria-hidden="true"></i></button>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      {% endif %}
+    </div>
+
+    <!-- Empty state (hidden by default) -->
+    <div class="empty-state hidden" id="empty-state">
+      <div class="empty-icon">🔍</div>
+      <h3>Produk tidak ditemukan</h3>
+      <p>Coba kata kunci lain atau reset filter yang aktif</p>
+      <button class="btn btn-outline" style="margin-top:16px" onclick="resetFilters()">Reset Filter</button>
+    </div>
+
+    <!-- Pagination -->
+    <nav class="pagination" aria-label="Halaman produk">
+      <button class="page-btn" disabled aria-label="Sebelumnya"><i class="ti ti-chevron-left"></i></button>
+      {% for p in range(1, 8) %}
+      <button class="page-btn {% if p == 1 %}active{% endif %}" data-page="{{ p }}" aria-label="Halaman {{ p }}" aria-current="{% if p==1 %}page{% endif %}">{{ p }}</button>
+      {% endfor %}
+      <button class="page-btn" aria-label="Selanjutnya"><i class="ti ti-chevron-right"></i></button>
+    </nav>
+
+  </main>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const urlParams = () => new URLSearchParams(window.location.search);
+const goTo = (params) => window.location.href = '/cari?' + params.toString();
+
+function doSearch() {
+  const p = urlParams(); p.set('q', document.getElementById('search-q').value.trim()); p.delete('page'); goTo(p);
+}
+function filterCat(btn) {
+  const p = urlParams();
+  btn.dataset.cat === 'Semua' ? p.delete('kategori') : p.set('kategori', btn.dataset.cat);
+  p.delete('page'); goTo(p);
+}
+function filterSub(cb) {
+  const p = urlParams(); cb.checked ? p.set('sub', cb.value) : p.delete('sub'); p.delete('page'); goTo(p);
+}
+function filterGem(cb)   { const p = urlParams(); cb.checked ? p.set('hidden_gem','1') : p.delete('hidden_gem'); p.delete('page'); goTo(p); }
+function filterPromo(cb) { const p = urlParams(); cb.checked ? p.set('promo','1') : p.delete('promo'); p.delete('page'); goTo(p); }
+function filterStok(cb)  { const p = urlParams(); cb.checked ? p.set('stok','1') : p.delete('stok'); p.delete('page'); goTo(p); }
+function applyPrice() {
+  const p = urlParams();
+  const mn = document.getElementById('price-min').value;
+  const mx = document.getElementById('price-max').value;
+  mn ? p.set('min_price', mn) : p.delete('min_price');
+  mx ? p.set('max_price', mx) : p.delete('max_price');
+  p.delete('page'); goTo(p);
+}
+function removeFilter(key) { const p = urlParams(); p.delete(key); p.delete('page'); goTo(p); }
+function resetFilters() { window.location.href = '/cari'; }
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Search on Enter
+  document.getElementById('search-q')?.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+
+  // Sort select
+  document.getElementById('sort-select')?.addEventListener('change', function() {
+    const p = urlParams(); p.set('sort', this.value); p.delete('page'); goTo(p);
+  });
+
+  // View toggle
+  const grid = document.getElementById('product-grid');
+  document.getElementById('btn-grid')?.addEventListener('click', () => {
+    grid.classList.remove('list-view');
+    document.getElementById('btn-grid').classList.add('active'); document.getElementById('btn-grid').setAttribute('aria-pressed','true');
+    document.getElementById('btn-list').classList.remove('active'); document.getElementById('btn-list').setAttribute('aria-pressed','false');
+    localStorage.setItem('cari_view','grid');
+  });
+  document.getElementById('btn-list')?.addEventListener('click', () => {
+    grid.classList.add('list-view');
+    document.getElementById('btn-list').classList.add('active'); document.getElementById('btn-list').setAttribute('aria-pressed','true');
+    document.getElementById('btn-grid').classList.remove('active'); document.getElementById('btn-grid').setAttribute('aria-pressed','false');
+    localStorage.setItem('cari_view','list');
+  });
+  if (localStorage.getItem('cari_view') === 'list' && grid) {
+    grid.classList.add('list-view');
+    document.getElementById('btn-list')?.classList.add('active');
+    document.getElementById('btn-grid')?.classList.remove('active');
+  }
+
+  // Mobile sidebar
+  const sidebar  = document.getElementById('cari-sidebar');
+  const overlay  = document.getElementById('sidebar-overlay');
+  const mobileBtn = document.getElementById('mobile-filter-btn');
+  function openSidebar()  { sidebar.classList.add('mobile-open'); overlay.classList.add('open'); document.body.style.overflow='hidden'; }
+  function closeSidebar() { sidebar.classList.remove('mobile-open'); overlay.classList.remove('open'); document.body.style.overflow=''; }
+  mobileBtn?.addEventListener('click', openSidebar);
+  overlay?.addEventListener('click', closeSidebar);
+
+  // Card navigation
+  document.querySelectorAll('.pc[data-href]').forEach(card => {
+    card.addEventListener('click', e => { if (e.target.closest('button')) return; window.location.href = card.dataset.href; });
+  });
+
+  // Pagination
+  document.querySelectorAll('.page-btn[data-page]').forEach(btn => {
+    btn.addEventListener('click', () => { const p = urlParams(); p.set('page', btn.dataset.page); goTo(p); });
+  });
+
+  // Stagger animation
+  document.querySelectorAll('.pc').forEach((card, i) => {
+    card.style.opacity = '0'; card.style.transform = 'translateY(16px)';
+    card.style.transition = 'opacity .38s ease, transform .38s ease';
+    setTimeout(() => { card.style.opacity='1'; card.style.transform='translateY(0)'; }, 40 + i * 35);
+  });
+});
+</script>
+{% endblock %}

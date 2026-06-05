@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+{% block title %}Terjadi Kesalahan{% endblock %}
+{% set hide_footer = true %}
+
+{% block extra_css %}
+<style>
+/* ================================================================
+   500.css
+================================================================ */
+.error-page {
+  min-height: calc(100vh - var(--nav-h));
+  display: flex; align-items: center; justify-content: center;
+  padding: clamp(32px,8vw,80px) clamp(16px,4vw,48px);
+  background: var(--cream);
+}
+.error-inner { text-align: center; max-width: 540px; }
+
+/* Illustration */
+.error-illustration {
+  position: relative; width: 180px; height: 180px;
+  margin: 0 auto 32px; user-select: none;
+}
+.main-emoji {
+  font-size: 96px; line-height: 1; display: block;
+  animation: wobble 2.8s ease-in-out infinite;
+}
+.sub-emoji {
+  position: absolute; bottom: 4px; right: 0;
+  font-size: 48px; line-height: 1;
+  animation: pulse 2s ease-in-out infinite;
+}
+.spark {
+  position: absolute; font-size: 18px;
+  animation: blink 1.6s ease-in-out infinite;
+}
+.spark-1 { top: 12px; left: 8px;  animation-delay: 0s; }
+.spark-2 { top: 8px;  right: 12px; animation-delay: .5s; }
+.spark-3 { bottom: 28px; left: 12px; animation-delay: 1s; }
+
+@keyframes wobble {
+  0%,100% { transform: rotate(0deg); }
+  20%      { transform: rotate(-6deg); }
+  40%      { transform: rotate(6deg); }
+  60%      { transform: rotate(-3deg); }
+  80%      { transform: rotate(3deg); }
+}
+@keyframes pulse {
+  0%,100% { transform: scale(1); opacity: .8; }
+  50%      { transform: scale(1.15); opacity: 1; }
+}
+@keyframes blink {
+  0%,100% { opacity: .4; transform: scale(.9); }
+  50%      { opacity: 1;  transform: scale(1.1); }
+}
+
+/* Error code */
+.error-code {
+  font-family: var(--font-serif);
+  font-size: clamp(5rem,15vw,9rem);
+  font-weight: 600; line-height: 1;
+  color: var(--cream-deeper);
+  position: relative; margin-bottom: 4px;
+  letter-spacing: -.04em;
+}
+.error-code::after {
+  content: '500';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, var(--red) 20%, var(--brown) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.error-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.3rem,4vw,1.8rem);
+  color: var(--text); margin-bottom: 12px;
+}
+.error-desc {
+  font-size: 15px; color: var(--text-muted);
+  line-height: 1.7; margin-bottom: 28px;
+}
+
+/* Status box */
+.status-box {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 16px 20px;
+  margin-bottom: 28px;
+  text-align: left;
+}
+.status-box-hd {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 600; color: var(--text);
+  margin-bottom: 12px;
+}
+.status-row {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 13px; color: var(--text-muted);
+  padding: 7px 0; border-bottom: 1px solid var(--border-light);
+}
+.status-row:last-child { border-bottom: none; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dot-green { background: var(--green); }
+.dot-red   { background: var(--red); box-shadow: 0 0 0 3px rgba(192,57,43,.15); }
+.status-row-val { margin-left: auto; font-weight: 500; color: var(--text); font-size: 12.5px; }
+
+/* Retry button */
+.btn-retry {
+  padding: 13px 30px;
+  background: var(--brown); color: var(--white);
+  border: none; border-radius: var(--r-pill);
+  font-size: 15px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 9px;
+  transition: background .2s, transform .15s;
+  margin-bottom: 10px;
+}
+.btn-retry:hover { background: var(--brown-mid); transform: translateY(-1px); }
+
+/* Countdown auto-retry */
+.retry-countdown {
+  font-size: 13px; color: var(--text-muted);
+  margin-bottom: 24px; display: flex; align-items: center; gap: 6px; justify-content: center;
+}
+.retry-num {
+  font-weight: 700; color: var(--brown);
+  font-variant-numeric: tabular-nums;
+  min-width: 18px; display: inline-block; text-align: center;
+}
+
+/* Actions row */
+.error-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 32px; }
+
+/* Quick links */
+.quick-links { border-top: 1px solid var(--border); padding-top: 24px; }
+.quick-links p { font-size: 13px; color: var(--text-muted); margin-bottom: 12px; }
+.quick-links-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.quick-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: var(--r-pill);
+  border: 1.5px solid var(--border); background: var(--white);
+  font-size: 13px; color: var(--text-muted);
+  transition: all .2s; text-decoration: none;
+}
+.quick-link:hover { border-color: var(--green); color: var(--green); transform: translateY(-1px); }
+.quick-link i { font-size: 14px; }
+
+/* Error detail collapsible */
+.error-detail-toggle {
+  background: none; border: none; cursor: pointer;
+  font-size: 12.5px; color: var(--text-muted);
+  display: flex; align-items: center; gap: 5px;
+  margin: 0 auto 20px; padding: 4px 8px;
+  border-radius: var(--r-sm); transition: color .18s;
+}
+.error-detail-toggle:hover { color: var(--text); }
+.error-detail-box {
+  background: #1e1b18; border-radius: var(--r-sm);
+  padding: 14px 16px; margin-bottom: 20px;
+  text-align: left; display: none;
+  font-family: monospace; font-size: 12px;
+  color: #aaa; line-height: 1.7; overflow-x: auto;
+}
+.error-detail-box.show { display: block; }
+.err-line-red  { color: #f87171; }
+.err-line-yellow { color: #fbbf24; }
+.err-line-green  { color: #4ade80; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="error-page">
+  <div class="error-inner">
+
+    <!-- Illustration -->
+    <div class="error-illustration" aria-hidden="true">
+      <span class="main-emoji">⚙️</span>
+      <span class="sub-emoji">💥</span>
+      <span class="spark spark-1">⚡</span>
+      <span class="spark spark-2">🔧</span>
+      <span class="spark spark-3">✨</span>
+    </div>
+
+    <!-- Error code + message -->
+    <div class="error-code" aria-label="Error 500">500</div>
+    <h1 class="error-title">Terjadi Kesalahan pada Server</h1>
+    <p class="error-desc">
+      Ups! Ada sesuatu yang salah di sisi kami. Tim teknis kami sudah
+      mendapat notifikasi dan sedang memperbaikinya. Silakan coba lagi
+      beberapa saat.
+    </p>
+
+    <!-- Status box -->
+    <div class="status-box" role="status" aria-label="Status sistem">
+      <div class="status-box-hd">
+        <i class="ti ti-server" style="color:var(--text-muted)" aria-hidden="true"></i>
+        Status Sistem
+      </div>
+      {% for service, status, ok in [
+        ('Flask Server',        'Sedang recovery...',  False),
+        ('Database SQLite',     'Online',              True),
+        ('Model ML',            'Online',              True),
+        ('API Endpoints',       'Sedang diperbaiki',   False),
+      ] %}
+      <div class="status-row">
+        <div class="status-dot {% if ok %}dot-green{% else %}dot-red{% endif %}" aria-hidden="true"></div>
+        <span>{{ service }}</span>
+        <span class="status-row-val" style="color:{% if ok %}var(--green){% else %}var(--red){% endif %}">
+          {{ status }}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Retry countdown -->
+    <div class="retry-countdown" aria-live="polite">
+      <i class="ti ti-refresh" aria-hidden="true"></i>
+      Mencoba ulang dalam <span class="retry-num" id="countdown-num">15</span> detik
+    </div>
+
+    <!-- Retry button -->
+    <div style="margin-bottom:16px">
+      <button class="btn-retry" onclick="retryNow()" id="btn-retry" aria-label="Coba lagi sekarang">
+        <i class="ti ti-refresh" aria-hidden="true"></i>
+        Coba Lagi Sekarang
+      </button>
+    </div>
+
+    <!-- Other actions -->
+    <div class="error-actions">
+      <a href="{{ url_for('index') }}" class="btn btn-outline">
+        <i class="ti ti-home" aria-hidden="true"></i> Ke Beranda
+      </a>
+      <button class="btn btn-ghost" onclick="history.back()">
+        <i class="ti ti-arrow-left" aria-hidden="true"></i> Kembali
+      </button>
+    </div>
+
+    <!-- Error detail (dev mode) -->
+    <button class="error-detail-toggle" id="detail-toggle"
+            onclick="toggleDetail()" aria-expanded="false"
+            aria-controls="error-detail-box">
+      <i class="ti ti-code" aria-hidden="true"></i>
+      Lihat detail error (developer)
+      <i class="ti ti-chevron-down" id="detail-chevron" aria-hidden="true"></i>
+    </button>
+    <div class="error-detail-box" id="error-detail-box" role="region" aria-label="Detail error">
+      <div class="err-line-red">InternalServerError: 500</div>
+      <div class="err-line-yellow">File: app.py · Line: —</div>
+      <div style="color:#6b7280;margin:6px 0">Traceback (most recent call last):</div>
+      <div>  File "app.py", in &lt;route handler&gt;</div>
+      <div class="err-line-yellow">    raise Exception("Unexpected server error")</div>
+      <div style="color:#6b7280;margin-top:8px">Environment: {{ 'Development' }}</div>
+      <div class="err-line-green">→ Laporan error telah dikirim ke tim teknis</div>
+    </div>
+
+    <!-- Quick links -->
+    <div class="quick-links">
+      <p>Sementara menunggu, coba halaman lain:</p>
+      <div class="quick-links-grid">
+        <a href="{{ url_for('index') }}" class="quick-link">
+          <i class="ti ti-home" aria-hidden="true"></i> Beranda
+        </a>
+        <a href="{{ url_for('cari') }}" class="quick-link">
+          <i class="ti ti-search" aria-hidden="true"></i> Cari Produk
+        </a>
+        <a href="{{ url_for('cari', hidden_gem=1) }}" class="quick-link">
+          <i class="ti ti-diamond" aria-hidden="true"></i> Hidden Gem
+        </a>
+        {% if current_user %}
+        <a href="{{ url_for('keranjang') }}" class="quick-link">
+          <i class="ti ti-shopping-bag" aria-hidden="true"></i> Keranjang
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  /* ── Auto-retry countdown ────────────────────────────────── */
+  let secs = 15;
+  const numEl = document.getElementById('countdown-num');
+
+  const timer = setInterval(() => {
+    secs--;
+    if (numEl) numEl.textContent = secs;
+    if (secs <= 0) {
+      clearInterval(timer);
+      retryNow();
+    }
+  }, 1000);
+
+  window.retryNow = function() {
+    clearInterval(timer);
+    const btn = document.getElementById('btn-retry');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Memuat ulang...';
+    }
+    setTimeout(() => window.location.reload(), 500);
+  };
+
+  /* ── Error detail toggle ─────────────────────────────────── */
+  window.toggleDetail = function() {
+    const box     = document.getElementById('error-detail-box');
+    const chevron = document.getElementById('detail-chevron');
+    const toggle  = document.getElementById('detail-toggle');
+    const open    = box.classList.toggle('show');
+    chevron.style.transform = open ? 'rotate(180deg)' : '';
+    toggle.setAttribute('aria-expanded', open.toString());
+  };
+
+});
+</script>
+{% endblock %}

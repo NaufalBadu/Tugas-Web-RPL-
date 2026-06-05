@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="{% block meta_desc %}rumahkita.id — Marketplace produk UMKM perabotan rumah tangga terpercaya dengan sistem rekomendasi cerdas.{% endblock %}" />
+  <title>{% block title %}rumahkita.id{% endblock %} — Marketplace UMKM Perabotan Rumah</title>
+
+  <!-- Favicon (inline SVG as data URI) -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
+
+  <!-- Tabler Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" />
+
+  <!-- Main CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+  <!-- ═══════════════════════════════════════════════════════
+       NAVBAR
+  ════════════════════════════════════════════════════════ -->
+  {% if not hide_navbar %}
+  <nav class="navbar" role="navigation" aria-label="Navigasi utama">
+
+    <!-- Logo -->
+    <a href="{{ url_for('index') }}" class="nav-logo" aria-label="rumahkita.id — halaman utama">
+      rumah<span>kita</span>.id<span class="nav-logo-dot" aria-hidden="true"></span>
+    </a>
+
+    <!-- Search -->
+    <form class="nav-search" action="{{ url_for('cari') }}" method="GET" role="search">
+      <i class="ti ti-search nav-search-icon" aria-hidden="true"></i>
+      <input
+        class="nav-search-input"
+        type="search"
+        name="q"
+        placeholder="Cari produk perabotan..."
+        value="{{ request.args.get('q', '') }}"
+        autocomplete="off"
+        aria-label="Cari produk"
+      />
+    </form>
+
+    <!-- Right actions -->
+    <div class="nav-actions">
+
+      {% if current_user and current_user.peran == 'pedagang' %}
+        <a href="{{ url_for('pedagang.dashboard') }}" class="nav-link">
+          <i class="ti ti-layout-dashboard"></i> Dashboard
+        </a>
+      {% elif current_user and current_user.peran == 'admin' %}
+        <a href="{{ url_for('admin.dashboard') }}" class="nav-link">
+          <i class="ti ti-settings"></i> Admin
+        </a>
+      {% endif %}
+
+      {% if not current_user %}
+        <!-- Guest -->
+        <a href="{{ url_for('auth.login') }}" class="nav-link">Masuk</a>
+        <a href="{{ url_for('auth.daftar') }}" class="btn-nav">Daftar</a>
+      {% else %}
+        <!-- Cart -->
+        <a href="{{ url_for('keranjang') }}" class="nav-cart-btn" aria-label="Keranjang belanja">
+          <i class="ti ti-shopping-bag" aria-hidden="true"></i>
+          {% if cart_count and cart_count > 0 %}
+            <span class="cart-badge" aria-label="{{ cart_count }} item">{{ cart_count }}</span>
+          {% endif %}
+        </a>
+
+        <!-- User dropdown -->
+        <div class="nav-dropdown-wrap">
+          <button
+            class="nav-user-btn"
+            id="user-menu-btn"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="user-dropdown"
+            title="{{ current_user.nama }}"
+          >
+            {{ current_user.nama[0]|upper }}
+          </button>
+
+          <div class="nav-dropdown" id="user-dropdown" role="menu" aria-labelledby="user-menu-btn">
+            <div style="padding:10px 12px 8px;">
+              <div style="font-size:13px;font-weight:600;color:var(--text)">{{ current_user.nama }}</div>
+              <div style="font-size:12px;color:var(--text-muted)">{{ current_user.email }}</div>
+            </div>
+            <div class="dropdown-divider"></div>
+            <a href="{{ url_for('pembeli.profil') }}" class="dropdown-item" role="menuitem">
+              <i class="ti ti-user" aria-hidden="true"></i> Profil saya
+            </a>
+            <a href="{{ url_for('pembeli.pesanan') }}" class="dropdown-item" role="menuitem">
+              <i class="ti ti-package" aria-hidden="true"></i> Pesanan saya
+            </a>
+            <a href="{{ url_for('pembeli.wishlist') }}" class="dropdown-item" role="menuitem">
+              <i class="ti ti-heart" aria-hidden="true"></i> Wishlist
+            </a>
+            {% if current_user.peran == 'pembeli' %}
+              <a href="{{ url_for('pedagang.daftar_toko') }}" class="dropdown-item" role="menuitem">
+                <i class="ti ti-store" aria-hidden="true"></i> Buka toko UMKM
+              </a>
+            {% endif %}
+            <div class="dropdown-divider"></div>
+            <a href="{{ url_for('auth.logout') }}" class="dropdown-item danger" role="menuitem">
+              <i class="ti ti-logout" aria-hidden="true"></i> Keluar
+            </a>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+
+  <!-- ═══════════════════════════════════════════════════════
+       FLASH MESSAGES
+  ════════════════════════════════════════════════════════ -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-messages" role="alert" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">
+            {% if category == 'success' %}<i class="ti ti-circle-check" aria-hidden="true"></i>
+            {% elif category == 'error' %}<i class="ti ti-alert-circle" aria-hidden="true"></i>
+            {% else %}<i class="ti ti-info-circle" aria-hidden="true"></i>{% endif %}
+            {{ message }}
+            <button class="flash-close" onclick="this.parentElement.remove()" aria-label="Tutup notifikasi">×</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- ═══════════════════════════════════════════════════════
+       MAIN CONTENT
+  ════════════════════════════════════════════════════════ -->
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- ═══════════════════════════════════════════════════════
+       FOOTER
+  ════════════════════════════════════════════════════════ -->
+  {% if not hide_footer %}
+  <footer class="footer" role="contentinfo">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand-logo">rumah<span>kita</span>.id</div>
+        <p class="footer-brand-desc">
+          Marketplace produk UMKM perabotan rumah tangga terpercaya.
+          Temukan produk berkualitas dari pengusaha lokal terbaik Indonesia.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Belanja</h4>
+        <a href="{{ url_for('cari') }}">Semua Produk</a>
+        <a href="{{ url_for('cari', kategori='Furniture') }}">Furniture</a>
+        <a href="{{ url_for('cari', kategori='Cleaning Supplies') }}">Kebersihan</a>
+        <a href="{{ url_for('cari', hidden_gem=1) }}">Hidden Gem ✦</a>
+      </div>
+      <div class="footer-col">
+        <h4>Jual Produk</h4>
+        <a href="{{ url_for('pedagang.daftar_toko') }}">Daftar Toko UMKM</a>
+        <a href="{{ url_for('pedagang.dashboard') }}">Dashboard Penjual</a>
+        <a href="#">Panduan Berjualan</a>
+      </div>
+      <div class="footer-col">
+        <h4>Bantuan</h4>
+        <a href="#">Tentang Kami</a>
+        <a href="#">Hubungi Kami</a>
+        <a href="#">Kebijakan Privasi</a>
+        <a href="#">Syarat & Ketentuan</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2025 rumahkita.id — Semua hak dilindungi</span>
+      <span>Dibuat dengan ❤ untuk UMKM Indonesia</span>
+    </div>
+  </footer>
+  {% endif %}
+
+  <!-- ═══════════════════════════════════════════════════════
+       TOAST CONTAINER
+  ════════════════════════════════════════════════════════ -->
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       SCRIPTS
+  ════════════════════════════════════════════════════════ -->
+  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+  {% block extra_js %}{% endblock %}
+
+</body>
+</html>

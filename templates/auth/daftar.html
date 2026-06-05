@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Daftar Akun{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% set hide_navbar = true %}
+{% set hide_footer = true %}
+
+{% block extra_css %}
+<style>
+.auth-card { max-width: 480px; }
+.role-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.role-card {
+  border: 2px solid var(--border); border-radius: var(--r-md);
+  padding: 14px 12px; text-align: center; cursor: pointer;
+  transition: all .2s; position: relative;
+}
+.role-card:hover { border-color: var(--green-mid); }
+.role-card.selected { border-color: var(--green); background: var(--green-pale); }
+.role-card input { position: absolute; opacity: 0; pointer-events: none; }
+.role-icon { font-size: 28px; margin-bottom: 6px; }
+.role-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.role-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+.role-card.selected .role-title { color: var(--green); }
+.pw-strength { height: 4px; border-radius: 2px; margin-top: 6px; transition: all .3s; background: var(--border); }
+.pw-strength-bar { height: 100%; border-radius: 2px; transition: width .3s, background .3s; width: 0; }
+.pw-strength-label { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <a href="{{ url_for('index') }}" class="auth-logo">rumah<span>kita</span>.id</a>
+  <p class="auth-sub">Buat akun baru — gratis!</p>
+
+  <form method="POST" action="{{ url_for('auth.daftar') }}" novalidate id="daftar-form">
+    {{ form.hidden_tag() if form else '' }}
+
+    <!-- Role selector -->
+    <div style="margin-bottom:16px;">
+      <span class="form-label" style="display:block;margin-bottom:8px;">Daftar sebagai</span>
+      <div class="role-cards">
+        <label class="role-card selected" id="role-pembeli">
+          <input type="radio" name="peran" value="pembeli" checked />
+          <div class="role-icon">🛍</div>
+          <div class="role-title">Pembeli</div>
+          <div class="role-desc">Belanja & temukan produk UMKM terbaik</div>
+        </label>
+        <label class="role-card" id="role-pedagang">
+          <input type="radio" name="peran" value="pedagang" />
+          <div class="role-icon">🏪</div>
+          <div class="role-title">Penjual UMKM</div>
+          <div class="role-desc">Jual produk & kelola toko</div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Nama -->
+    <div class="form-group">
+      <label class="form-label" for="nama">Nama lengkap</label>
+      <input class="form-input" type="text" id="nama" name="nama"
+             placeholder="Nama kamu" autocomplete="name"
+             value="{{ request.form.get('nama','') }}" required />
+    </div>
+
+    <!-- Email -->
+    <div class="form-group">
+      <label class="form-label" for="email">Email</label>
+      <input class="form-input" type="email" id="email" name="email"
+             placeholder="nama@email.com" autocomplete="email"
+             value="{{ request.form.get('email','') }}" required />
+    </div>
+
+    <!-- Kota -->
+    <div class="form-group">
+      <label class="form-label" for="kota">Kota</label>
+      <select class="form-input form-select" id="kota" name="kota">
+        <option value="">Pilih kota...</option>
+        {% for k in ['Jakarta','Surabaya','Bandung','Medan','Semarang','Makassar','Yogyakarta','Palembang','Solo','Denpasar','Lainnya'] %}
+        <option value="{{ k }}" {% if request.form.get('kota')==k %}selected{% endif %}>{{ k }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Password -->
+    <div class="form-group">
+      <label class="form-label" for="kata_sandi">Kata Sandi</label>
+      <div style="position:relative">
+        <input class="form-input" type="password" id="kata_sandi" name="kata_sandi"
+               placeholder="Min. 8 karakter" autocomplete="new-password"
+               required minlength="8" style="padding-right:42px" />
+        <button type="button" id="toggle-pw"
+                style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;"
+                aria-label="Tampilkan kata sandi">
+          <i class="ti ti-eye" id="pw-icon"></i>
+        </button>
+      </div>
+      <div class="pw-strength"><div class="pw-strength-bar" id="pw-bar"></div></div>
+      <div class="pw-strength-label" id="pw-label">Masukkan kata sandi</div>
+    </div>
+
+    <!-- Confirm password -->
+    <div class="form-group">
+      <label class="form-label" for="konfirmasi">Konfirmasi Kata Sandi</label>
+      <input class="form-input" type="password" id="konfirmasi" name="konfirmasi"
+             placeholder="Ulangi kata sandi" autocomplete="new-password" required style="padding-right:42px" />
+      <div class="form-error hidden" id="pw-match-err">Kata sandi tidak cocok</div>
+    </div>
+
+    <!-- Terms -->
+    <label style="display:flex;align-items:flex-start;gap:9px;font-size:13px;color:var(--text-muted);margin-bottom:20px;cursor:pointer;line-height:1.5;">
+      <input type="checkbox" name="setuju" required style="accent-color:var(--green);width:15px;height:15px;margin-top:2px;flex-shrink:0;" />
+      Saya menyetujui <a href="#" style="color:var(--green)">Syarat & Ketentuan</a>
+      dan <a href="#" style="color:var(--green)">Kebijakan Privasi</a> rumahkita.id
+    </label>
+
+    <button type="submit" class="btn btn-primary btn-block btn-lg" id="btn-daftar">
+      <i class="ti ti-user-plus"></i> Buat Akun
+    </button>
+  </form>
+
+  <div class="auth-foot" style="margin-top:16px;">
+    Sudah punya akun? <a href="{{ url_for('auth.login') }}">Masuk di sini</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Role card toggle
+  document.querySelectorAll('.role-card').forEach(card => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      card.querySelector('input[type=radio]').checked = true;
+    });
+  });
+
+  // Toggle password
+  const pwInput = document.getElementById('kata_sandi');
+  const pwIcon  = document.getElementById('pw-icon');
+  document.getElementById('toggle-pw')?.addEventListener('click', () => {
+    const show = pwInput.type === 'password';
+    pwInput.type = show ? 'text' : 'password';
+    pwIcon.className = show ? 'ti ti-eye-off' : 'ti ti-eye';
+  });
+
+  // Password strength
+  const bar   = document.getElementById('pw-bar');
+  const label = document.getElementById('pw-label');
+  pwInput?.addEventListener('input', () => {
+    const v = pwInput.value;
+    let score = 0;
+    if (v.length >= 8)                      score++;
+    if (/[A-Z]/.test(v))                   score++;
+    if (/[0-9]/.test(v))                   score++;
+    if (/[^A-Za-z0-9]/.test(v))            score++;
+    const levels = [
+      { w:'0%',   bg:'var(--border)',     t:'Masukkan kata sandi' },
+      { w:'25%',  bg:'var(--red)',        t:'Lemah' },
+      { w:'50%',  bg:'var(--gem)',        t:'Cukup' },
+      { w:'75%',  bg:'var(--green-mid)', t:'Baik' },
+      { w:'100%', bg:'var(--green)',      t:'Kuat ✓' },
+    ];
+    const l = levels[v.length === 0 ? 0 : score] || levels[0];
+    bar.style.width = l.w; bar.style.background = l.bg; label.textContent = l.t;
+    label.style.color = l.bg;
+  });
+
+  // Password match
+  const konfirm = document.getElementById('konfirmasi');
+  const matchErr = document.getElementById('pw-match-err');
+  konfirm?.addEventListener('input', () => {
+    if (konfirm.value && konfirm.value !== pwInput.value) {
+      matchErr.classList.remove('hidden');
+      konfirm.style.borderColor = 'var(--red)';
+    } else {
+      matchErr.classList.add('hidden');
+      konfirm.style.borderColor = '';
+    }
+  });
+
+  // Submit
+  document.getElementById('daftar-form')?.addEventListener('submit', function(e) {
+    if (konfirm.value !== pwInput.value) {
+      e.preventDefault();
+      Toast.show('Kata sandi tidak cocok', 'error');
+      return;
+    }
+    const btn = document.getElementById('btn-daftar');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Membuat akun...';
+  });
+});
+</script>
+{% endblock %}

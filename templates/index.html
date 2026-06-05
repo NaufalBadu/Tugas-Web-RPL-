@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}
+Beranda
+{% endblock %}
+
+{% block content %}
+
+<section class="hero">
+  <div class="hero-inner">
+
+    <div class="hero-text">
+      <div class="hero-eyebrow">
+        Marketplace UMKM Indonesia
+      </div>
+
+      <h1>
+        Temukan <em>Perabot Rumah</em>
+        Terbaik dari UMKM Lokal
+      </h1>
+
+      <p>
+        Belanja produk berkualitas dari pengusaha lokal Indonesia.
+        Dukung UMKM dan temukan produk unik untuk rumah Anda.
+      </p>
+
+      <div class="hero-actions">
+        <a href="#" class="btn btn-primary">
+          Mulai Belanja
+        </a>
+
+        <a href="#" class="btn btn-outline">
+          Jelajahi Produk
+        </a>
+      </div>
+    </div>
+
+    <div class="hero-card">
+      <div class="hero-card-num">500+</div>
+      <div class="hero-card-label">Produk UMKM</div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-header">
+    <h2 class="section-title">
+      Produk Pilihan
+    </h2>
+  </div>
+
+  <div class="products-grid">
+
+    {% for i in range(8) %}
+    <div class="product-card">
+
+      <div class="product-card-img">
+        <div class="product-card-img-placeholder">
+          🏠
+        </div>
+      </div>
+
+      <div class="product-card-body">
+
+        <div class="product-card-name">
+          Kursi Kayu Minimalis Premium
+        </div>
+
+        <div class="product-card-sub">
+          UMKM Yogyakarta
+        </div>
+
+        <div class="product-card-price">
+          Rp250.000
+        </div>
+
+      </div>
+    </div>
+    {% endfor %}
+
+  </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Wishlist Saya{% endblock %}
+
+{% block extra_css %}
+<style>
+.wishlist-page { max-width: 1000px; margin: 0 auto; padding: 28px clamp(16px,4vw,48px) 64px; }
+.wishlist-page h1 { font-family: var(--font-serif); font-size: 1.6rem; margin-bottom: 4px; }
+.wishlist-page > p { font-size: 13.5px; color: var(--text-muted); margin-bottom: 24px; }
+.wishlist-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+.wishlist-count { font-size: 13.5px; color: var(--text-muted); }
+.wishlist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap: 16px; }
+
+/* Wishlist card */
+.wl-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-md); overflow: hidden;
+  transition: transform .28s var(--ease), box-shadow .28s var(--ease);
+  display: flex; flex-direction: column; position: relative;
+}
+.wl-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.wl-img {
+  height: 185px; background: var(--cream-dark);
+  display: flex; align-items: center; justify-content: center; font-size: 60px;
+  position: relative; overflow: hidden; cursor: pointer;
+}
+.wl-img img { width:100%; height:100%; object-fit:cover; transition: transform .38s; }
+.wl-card:hover .wl-img img { transform: scale(1.06); }
+.wl-badges { position: absolute; top: 9px; left: 9px; display: flex; flex-direction: column; gap: 4px; }
+.wl-remove {
+  position: absolute; top: 9px; right: 9px;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(255,255,255,.9); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: var(--red); transition: all .2s;
+}
+.wl-remove:hover { background: var(--red); color: var(--white); transform: scale(1.1); }
+.wl-body { padding: 12px 14px 14px; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.wl-store { font-size: 10.5px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+.wl-name  { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.38; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wl-sub   { font-size: 12px; color: var(--text-muted); }
+.wl-price { font-size: 15px; font-weight: 600; color: var(--green); margin-top: 4px; }
+.wl-rating { display: flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--text-muted); }
+.wl-rating i { color: var(--gem); font-size: 12px; }
+.wl-actions { display: flex; gap: 7px; margin-top: 10px; }
+.wl-btn {
+  flex: 1; padding: 8px; border-radius: var(--r-pill);
+  font-size: 12.5px; font-weight: 500; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--white); color: var(--text-muted);
+  transition: all .18s; display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.wl-btn.primary { background: var(--green); border-color: var(--green); color: var(--white); }
+.wl-btn.primary:hover { background: #225a3f; }
+.wl-btn:not(.primary):hover { border-color: var(--green); color: var(--green); }
+.wl-card.removing { opacity: 0; transform: scale(.9); transition: all .3s; }
+
+/* Empty state */
+.empty-state { text-align: center; padding: 64px 20px; }
+.empty-state-icon { font-size: 72px; margin-bottom: 18px; }
+.empty-state h3 { font-family: var(--font-serif); font-size: 1.3rem; margin-bottom: 8px; }
+.empty-state p  { font-size: 14px; color: var(--text-muted); margin-bottom: 22px; }
+
+/* Sort/filter bar */
+.wl-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wl-sort {
+  padding: 7px 12px; border: 1.5px solid var(--border);
+  border-radius: var(--r-sm); font-size: 13px; color: var(--text);
+  background: var(--white); cursor: pointer;
+}
+.wl-sort:focus { outline: none; border-color: var(--green-mid); }
+.wl-bulk-btn {
+  padding: 7px 14px; border-radius: var(--r-pill);
+  border: 1.5px solid var(--border); background: var(--white);
+  font-size: 13px; color: var(--text-muted); cursor: pointer;
+  transition: all .18s; display: flex; align-items: center; gap: 5px;
+}
+.wl-bulk-btn:hover { border-color: var(--green); color: var(--green); }
+
+@media (max-width: 580px) { .wishlist-grid { grid-template-columns: repeat(2,1fr); gap: 10px; } }
+@media (max-width: 380px) { .wishlist-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set demo = [
+  (1,'🧹','Cleaning Spray Anti-Bac','Toko Bersih Jakarta','Cleaning Supplies','$86.96','4.7',128,True),
+  (2,'🌿','Plant Fertilizer Organik','Kebun Asri Bandung','Gardening Supplies','$54.20','4.8',211,True),
+  (3,'🌸','Air Freshener Lavender','Wangi Indonesia','Home Fragrance','$45.80','4.9',302,False),
+  (4,'🔌','Power Strip 5-Slot','SafePower ID','Electrical Supplies','$65.55','4.4',73,True),
+  (5,'🪴','Pot Tanah Liat Ukir','Gerabah Jaya','Gardening Supplies','$77.00','5.0',3,True),
+  (6,'🧽','Sponge Anti-Kuman 3pcs','Bersih Jaya','Cleaning Supplies','$73.64','4.6',156,False),
+] %}
+
+<div class="wishlist-page">
+  <h1>Wishlist Saya</h1>
+  <p>Produk yang kamu simpan untuk dibeli nanti</p>
+
+  <div class="wishlist-hd">
+    <span class="wishlist-count" id="wl-count">6 produk tersimpan</span>
+    <div class="wl-filter-bar">
+      <select class="wl-sort" aria-label="Urutkan wishlist">
+        <option>Terbaru ditambahkan</option>
+        <option>Harga terendah</option>
+        <option>Rating tertinggi</option>
+        <option>Hidden Gem dulu</option>
+      </select>
+      <button class="wl-bulk-btn" onclick="addAllToCart()" aria-label="Tambah semua ke keranjang">
+        <i class="ti ti-shopping-bag" aria-hidden="true"></i> Tambah Semua ke Keranjang
+      </button>
+    </div>
+  </div>
+
+  <div class="wishlist-grid" id="wishlist-grid" role="list" aria-label="Daftar wishlist">
+    {% for id, emoji, name, store, sub, price, rating, sold, gem in demo %}
+    <div class="wl-card" id="wl-{{ id }}" role="listitem" data-id="{{ id }}" data-price="{{ price }}">
+      <div class="wl-img" onclick="window.location.href='/produk/{{ id }}'" aria-label="{{ name }}">
+        <div style="font-size:60px" aria-hidden="true">{{ emoji }}</div>
+        <div class="wl-badges">
+          {% if gem %}<span class="badge badge-gem">✦ Hidden Gem</span>{% endif %}
+        </div>
+        <button class="wl-remove" onclick="removeWishlist({{ id }}, event)"
+                aria-label="Hapus {{ name }} dari wishlist">
+          <i class="ti ti-heart-off" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="wl-body">
+        <div class="wl-store">{{ store }}</div>
+        <div class="wl-name" onclick="window.location.href='/produk/{{ id }}'" style="cursor:pointer">{{ name }}</div>
+        <div class="wl-sub">{{ sub }}</div>
+        <div class="wl-price">{{ price }}</div>
+        <div class="wl-rating">
+          <i class="ti ti-star-filled" aria-hidden="true"></i>
+          {{ rating }} <span>({{ sold }} terjual)</span>
+        </div>
+        <div class="wl-actions">
+          <button class="wl-btn primary" data-add-cart="{{ id }}" aria-label="Tambah ke keranjang">
+            <i class="ti ti-shopping-bag" aria-hidden="true"></i> Keranjang
+          </button>
+          <button class="wl-btn" onclick="window.location.href='/produk/{{ id }}'"
+                  aria-label="Lihat detail produk">
+            <i class="ti ti-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="empty-state hidden" id="wl-empty">
+    <div class="empty-state-icon">💝</div>
+    <h3>Wishlist kamu masih kosong</h3>
+    <p>Simpan produk favoritmu agar mudah ditemukan lagi nanti</p>
+    <a href="{{ url_for('cari') }}" class="btn btn-primary">
+      <i class="ti ti-search"></i> Temukan Produk
+    </a>
+    <div style="margin-top:14px">
+      <a href="{{ url_for('cari', hidden_gem=1) }}" style="font-size:13.5px;color:var(--text-muted)">
+        Atau lihat Hidden Gem hari ini →
+      </a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  function updateCount() {
+    const n = document.querySelectorAll('.wl-card:not(.removing)').length;
+    const el = document.getElementById('wl-count');
+    if (el) el.textContent = `${n} produk tersimpan`;
+    document.getElementById('wl-empty')?.classList.toggle('hidden', n > 0);
+  }
+
+  window.removeWishlist = function(id, e) {
+    e.stopPropagation();
+    const card = document.getElementById(`wl-${id}`);
+    if (!card) return;
+    card.classList.add('removing');
+    setTimeout(() => {
+      card.remove();
+      updateCount();
+      Wishlist.toggle(id, null);
+      Toast.show('Dihapus dari wishlist');
+    }, 300);
+  };
+
+  window.addAllToCart = async function() {
+    const ids = [...document.querySelectorAll('.wl-card:not(.removing)')]
+      .map(c => c.dataset.id);
+    Toast.show(`Menambahkan ${ids.length} produk ke keranjang...`);
+    for (const id of ids) await Cart.add(id, 1);
+    setTimeout(() => Toast.show('Semua produk ditambahkan ke keranjang! 🛍', 'success'), 500);
+  };
+
+  // Stagger animation
+  document.querySelectorAll('.wl-card').forEach((c, i) => {
+    c.style.opacity = '0'; c.style.transform = 'translateY(16px)';
+    c.style.transition = `opacity .38s ease ${i*.06}s, transform .38s ease ${i*.06}s`;
+    setTimeout(() => { c.style.opacity='1'; c.style.transform='translateY(0)'; }, 50+i*60);
+  });
+
+  updateCount();
+});
+</script>
+{% endblock %}

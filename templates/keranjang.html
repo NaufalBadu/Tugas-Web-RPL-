@@ -1,0 +1,842 @@
+{% extends "base.html" %}
+{% block title %}Keranjang Belanja{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ================================================================
+   keranjang.css — Shopping cart page
+================================================================ */
+
+/* ── Page wrapper ─────────────────────────────────────────── */
+.cart-page {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 4vw, 48px) 64px;
+}
+.cart-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  color: var(--text);
+  margin-bottom: 6px;
+  display: flex; align-items: center; gap: 10px;
+}
+.cart-title i { color: var(--green); font-size: 1.6rem; }
+.cart-subtitle { font-size: 13.5px; color: var(--text-muted); margin-bottom: 28px; }
+
+/* ── Two-column layout ────────────────────────────────────── */
+.cart-layout {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 28px;
+  align-items: start;
+}
+
+/* ── Cart items column ────────────────────────────────────── */
+.cart-items { display: flex; flex-direction: column; gap: 0; }
+
+/* Section header inside items */
+.cart-section-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0;
+}
+.cart-section-hd span { font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.select-all-wrap {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 13px; color: var(--text-muted); cursor: pointer;
+}
+.select-all-wrap input { accent-color: var(--green); width: 15px; height: 15px; cursor: pointer; }
+
+/* ── Single cart item card ────────────────────────────────── */
+.cart-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-light);
+  transition: background .18s;
+  position: relative;
+}
+.cart-item:last-child { border-bottom: none; }
+.cart-item.removing {
+  opacity: 0; transform: translateX(-20px);
+  transition: opacity .3s, transform .3s;
+}
+
+/* Checkbox */
+.item-check {
+  padding-top: 4px; flex-shrink: 0;
+}
+.item-check input {
+  width: 17px; height: 17px;
+  accent-color: var(--green); cursor: pointer;
+}
+
+/* Product image */
+.item-img {
+  width: 96px; height: 96px; flex-shrink: 0;
+  background: var(--cream-dark);
+  border-radius: var(--r-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 44px; overflow: hidden;
+  text-decoration: none;
+  transition: transform .22s;
+}
+.item-img:hover { transform: scale(1.03); }
+.item-img img { width:100%; height:100%; object-fit:cover; }
+
+/* Item body */
+.item-body { flex: 1; min-width: 0; }
+.item-store {
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-muted); margin-bottom: 4px;
+}
+.item-name {
+  font-size: 14.5px; font-weight: 500; color: var(--text);
+  line-height: 1.4; margin-bottom: 4px;
+  display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+  text-decoration: none;
+}
+.item-name:hover { color: var(--green); }
+.item-sub { font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px; }
+.item-badges { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+
+/* Qty row */
+.item-qty-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.qty-ctrl {
+  display: flex; align-items: center;
+  border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.qty-btn {
+  width: 34px; height: 34px; border: none;
+  background: var(--cream-dark);
+  font-size: 17px; color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background .18s;
+}
+.qty-btn:hover:not(:disabled) { background: var(--cream-deeper); }
+.qty-btn:disabled { opacity: .35; cursor: default; }
+.qty-num {
+  width: 46px; text-align: center;
+  font-size: 14px; font-weight: 600; color: var(--text);
+  border: none; background: var(--white);
+  border-left: 1.5px solid var(--border);
+  border-right: 1.5px solid var(--border);
+  padding: 7px 4px;
+}
+.item-actions { display: flex; align-items: center; gap: 6px; }
+.item-action-btn {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 12.5px; color: var(--text-muted);
+  background: none; border: none; cursor: pointer;
+  padding: 5px 8px; border-radius: var(--r-sm);
+  transition: all .18s;
+}
+.item-action-btn:hover { background: var(--cream-dark); }
+.item-action-btn.danger:hover { color: var(--red); background: #fde8e6; }
+
+/* Item price (right) */
+.item-price-col {
+  display: flex; flex-direction: column;
+  align-items: flex-end; gap: 4px;
+  flex-shrink: 0; padding-top: 4px;
+}
+.item-price {
+  font-family: var(--font-serif);
+  font-size: 1.15rem; font-weight: 600; color: var(--green);
+  white-space: nowrap;
+}
+.item-unit-price { font-size: 12px; color: var(--text-muted); }
+.item-promo-tag {
+  font-size: 11px; font-weight: 500;
+  background: var(--gem-pale); color: #7a5000;
+  padding: 2px 8px; border-radius: var(--r-pill);
+}
+
+/* ── Empty state ──────────────────────────────────────────── */
+.cart-empty {
+  text-align: center;
+  padding: 64px 20px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+.cart-empty-icon { font-size: 72px; margin-bottom: 18px; }
+.cart-empty h3 { font-family: var(--font-serif); font-size: 1.4rem; margin-bottom: 8px; }
+.cart-empty p  { font-size: 14px; color: var(--text-muted); margin-bottom: 24px; }
+
+/* ── Recommendation strip inside cart ────────────────────── */
+.cart-rec-section { margin-top: 32px; }
+.cart-rec-label {
+  font-size: 13px; font-weight: 600; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: .05em;
+  margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+}
+.cart-rec-label i { color: var(--gem); }
+.rec-hscroll { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.rec-hscroll::-webkit-scrollbar { display: none; }
+.rec-mini {
+  flex-shrink: 0; width: 160px;
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-md); overflow: hidden; cursor: pointer;
+  transition: transform .22s, box-shadow .22s;
+}
+.rec-mini:hover { transform: translateY(-3px); box-shadow: var(--shadow-sm); }
+.rec-mini-img {
+  height: 95px; background: var(--cream-dark);
+  display: flex; align-items: center; justify-content: center; font-size: 36px;
+}
+.rec-mini-body { padding: 8px 10px 11px; }
+.rec-mini-name { font-size: 12px; font-weight: 500; color: var(--text); line-height: 1.35; margin-bottom: 3px; }
+.rec-mini-price { font-size: 12.5px; font-weight: 600; color: var(--green); }
+.rec-mini-add {
+  width: 100%; margin-top: 6px; padding: 5px;
+  border-radius: var(--r-pill); font-size: 12px;
+  background: var(--cream-dark); border: none;
+  color: var(--text); cursor: pointer; font-weight: 500;
+  transition: background .18s, color .18s;
+}
+.rec-mini-add:hover { background: var(--green); color: var(--white); }
+
+/* ── Order summary card ───────────────────────────────────── */
+.summary-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  position: sticky;
+  top: calc(var(--nav-h) + 16px);
+}
+.summary-card-header {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 15px; font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 8px;
+}
+.summary-card-body { padding: 18px 20px; }
+.summary-row {
+  display: flex; justify-content: space-between;
+  font-size: 13.5px; color: var(--text-muted);
+  margin-bottom: 10px; align-items: center;
+}
+.summary-row.total {
+  font-size: 16px; font-weight: 700; color: var(--text);
+  padding-top: 14px; border-top: 1.5px solid var(--border);
+  margin-top: 6px; margin-bottom: 0;
+}
+.summary-row.discount { color: var(--green); }
+.summary-row.saving {
+  background: var(--gem-pale); border-radius: var(--r-sm);
+  padding: 8px 10px; margin-bottom: 14px;
+  color: #7a5000; font-weight: 500;
+}
+.summary-divider { height: 1px; background: var(--border-light); margin: 14px 0; }
+
+/* Coupon input */
+.coupon-wrap {
+  display: flex; gap: 8px; margin-bottom: 14px;
+}
+.coupon-input {
+  flex: 1; padding: 9px 12px;
+  border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  font-size: 13.5px; color: var(--text); background: var(--cream);
+  transition: border-color .2s;
+}
+.coupon-input:focus { outline: none; border-color: var(--green-mid); background: var(--white); }
+.coupon-btn {
+  padding: 9px 14px; border-radius: var(--r-sm);
+  background: var(--cream-dark); border: 1.5px solid var(--border);
+  font-size: 13px; font-weight: 500; color: var(--text);
+  cursor: pointer; white-space: nowrap; transition: all .18s;
+}
+.coupon-btn:hover { border-color: var(--green); color: var(--green); }
+
+/* Checkout button */
+.btn-checkout {
+  width: 100%; padding: 15px;
+  background: var(--green); color: var(--white);
+  border: none; border-radius: var(--r-pill);
+  font-size: 15px; font-weight: 600;
+  cursor: pointer; transition: background .2s, transform .15s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 16px;
+}
+.btn-checkout:hover { background: #225a3f; transform: translateY(-1px); }
+.btn-checkout:disabled { opacity: .5; pointer-events: none; }
+
+/* Safe checkout badges */
+.safe-badges {
+  display: flex; justify-content: center;
+  gap: 14px; margin-top: 14px;
+  padding-top: 14px; border-top: 1px solid var(--border-light);
+}
+.safe-badge {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 10.5px; color: var(--text-muted); text-align: center;
+}
+.safe-badge i { font-size: 18px; color: var(--green); }
+
+/* Store group separator */
+.store-group { margin-bottom: 4px; }
+.store-group-hd {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 0 0;
+  font-size: 13px; color: var(--text-muted);
+}
+.store-group-hd i { font-size: 15px; }
+.store-group-name { font-weight: 600; color: var(--text); }
+
+/* Progress bar: free shipping ─────────────────────────────── */
+.shipping-progress { margin-bottom: 16px; }
+.shipping-progress-label { font-size: 12.5px; color: var(--text-muted); margin-bottom: 7px; display: flex; justify-content: space-between; }
+.shipping-progress-label strong { color: var(--green); }
+.progress-track { height: 5px; background: var(--cream-dark); border-radius: 3px; overflow: hidden; }
+.progress-fill  { height: 100%; background: var(--green); border-radius: 3px; transition: width .6s var(--ease); }
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .cart-layout { grid-template-columns: 1fr; }
+  .summary-card { position: static; }
+}
+@media (max-width: 520px) {
+  .item-img { width: 76px; height: 76px; font-size: 34px; }
+  .item-price-col { display: none; }
+  .item-price-mobile {
+    display: block !important;
+    font-size: 14.5px; font-weight: 600; color: var(--green);
+    margin-top: 6px;
+  }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% set demo_items = [
+  (1, '🧹', 'Cleaning Spray Anti-Bac 500ml', 'Toko Bersih Jakarta', 'Cleaning Supplies', 86.96, 2, True, 'Discount on Selected Items'),
+  (2, '🌿', 'Plant Fertilizer Organik 1kg',  'Kebun Asri Bandung',  'Gardening Supplies', 54.20, 1, True,  'BOGO'),
+  (3, '🔌', 'Power Strip 5-Slot Surge',       'SafePower ID',        'Electrical Supplies', 65.55, 1, False, ''),
+] %}
+{% set has_items = (items and items|length > 0) or true %}
+
+<div class="cart-page">
+
+  <!-- Title -->
+  <h1 class="cart-title">
+    <i class="ti ti-shopping-bag" aria-hidden="true"></i>
+    Keranjang Belanja
+  </h1>
+  <p class="cart-subtitle">
+    {% if items %}
+      {{ items|length }} produk dari {{ items|map(attribute='nama_toko')|unique|list|length }} toko
+    {% else %}
+      3 produk dari 3 toko
+    {% endif %}
+    &nbsp;·&nbsp;
+    <a href="{{ url_for('cari') }}" style="color:var(--green); font-weight:500;">Lanjut belanja</a>
+  </p>
+
+  {% if has_items %}
+  <div class="cart-layout">
+
+    <!-- ════ ITEMS COLUMN ════ -->
+    <div>
+      <!-- Select all bar -->
+      <div class="cart-section-hd">
+        <label class="select-all-wrap">
+          <input type="checkbox" id="select-all" aria-label="Pilih semua produk" />
+          Pilih semua
+        </label>
+        <span id="selected-count" style="font-size:13px; color:var(--text-muted);">0 dipilih</span>
+      </div>
+
+      <!-- Items list -->
+      <div class="cart-items" id="cart-items-list" role="list">
+
+        {% set render_items = items if items else demo_items %}
+        {% for item in render_items %}
+          {% if items %}
+            {% set emoji  = '📦' %}
+            {% set name   = item.nama_produk %}
+            {% set store  = item.nama_toko %}
+            {% set sub    = item.subkategori %}
+            {% set price  = item.harga_usd %}
+            {% set qty    = item.jumlah %}
+            {% set is_gem = item.adalah_hidden_gem %}
+            {% set promo  = '' %}
+            {% set iid    = item.id_item %}
+            {% set pid    = item.id_produk %}
+          {% else %}
+            {% set emoji  = item[1] %}
+            {% set name   = item[2] %}
+            {% set store  = item[3] %}
+            {% set sub    = item[4] %}
+            {% set price  = item[5] %}
+            {% set qty    = item[6] %}
+            {% set is_gem = item[7] %}
+            {% set promo  = item[8] %}
+            {% set iid    = loop.index %}
+            {% set pid    = loop.index %}
+          {% endif %}
+
+        <div class="cart-item" id="item-{{ iid }}" role="listitem" data-id="{{ iid }}" data-price="{{ price }}">
+
+          <!-- Checkbox -->
+          <div class="item-check">
+            <input type="checkbox" class="item-checkbox"
+                   aria-label="Pilih {{ name }}" />
+          </div>
+
+          <!-- Image -->
+          <a href="/produk/{{ pid }}" class="item-img" aria-label="{{ name }}">
+            {{ emoji }}
+          </a>
+
+          <!-- Body -->
+          <div class="item-body">
+            <div class="item-store">{{ store }}</div>
+            <a href="/produk/{{ pid }}" class="item-name">{{ name }}</a>
+            <div class="item-sub">{{ sub }}</div>
+
+            <div class="item-badges">
+              {% if is_gem %}<span class="badge badge-gem">✦ Hidden Gem</span>{% endif %}
+              {% if promo  %}<span class="badge badge-promo">🏷 {{ promo }}</span>{% endif %}
+            </div>
+
+            <!-- Qty + actions -->
+            <div class="item-qty-row">
+              <div class="qty-ctrl" role="group" aria-label="Jumlah {{ name }}">
+                <button class="qty-btn" data-action="minus" data-id="{{ iid }}"
+                        data-price="{{ price }}" aria-label="Kurangi">−</button>
+                <input class="qty-num" type="number" value="{{ qty }}" min="1" max="99"
+                       id="qty-{{ iid }}" data-id="{{ iid }}" data-price="{{ price }}"
+                       aria-label="Jumlah" readonly />
+                <button class="qty-btn" data-action="plus" data-id="{{ iid }}"
+                        data-price="{{ price }}" aria-label="Tambah">+</button>
+              </div>
+
+              <!-- Mobile price -->
+              <div class="item-price-mobile" style="display:none" id="mprice-{{ iid }}">
+                ${{ '%.2f'|format(price * qty) }}
+              </div>
+
+              <div class="item-actions">
+                <button class="item-action-btn" onclick="moveToWishlist({{ iid }}, '{{ name }}')"
+                        aria-label="Pindah ke wishlist">
+                  <i class="ti ti-heart" aria-hidden="true"></i> Wishlist
+                </button>
+                <button class="item-action-btn danger" onclick="removeItem({{ iid }})"
+                        aria-label="Hapus {{ name }}">
+                  <i class="ti ti-trash" aria-hidden="true"></i> Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Price (desktop right) -->
+          <div class="item-price-col">
+            <div class="item-price" id="price-{{ iid }}">
+              ${{ '%.2f'|format(price * qty) }}
+            </div>
+            <div class="item-unit-price">${{ '%.2f'|format(price) }} / unit</div>
+            {% if promo %}<div class="item-promo-tag">🏷 {{ promo }}</div>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+
+      </div><!-- /cart-items-list -->
+
+      <!-- Rekomendasi produk tambahan -->
+      <div class="cart-rec-section">
+        <div class="cart-rec-label">
+          <i class="ti ti-sparkles" aria-hidden="true"></i>
+          Sering dibeli bersamaan
+        </div>
+        <div class="rec-hscroll" role="list" aria-label="Produk rekomendasi tambahan">
+          {% for emoji, name, price in [
+            ('🧽','Sponge Anti-Kuman 3pcs','$73.64'),
+            ('🌸','Air Freshener Lavender','$45.80'),
+            ('🪣','Trash Can Pedal 20L','$66.33'),
+            ('🧴','Laundry Detergent 2kg','$22.04'),
+            ('🫧','Dish Soap Lemon 1L','$63.13'),
+            ('🧻','Paper Towel Jumbo','$46.49'),
+          ] %}
+          <div class="rec-mini" role="listitem" onclick="window.location.href='/produk/{{ loop.index + 5 }}'">
+            <div class="rec-mini-img" aria-hidden="true">{{ emoji }}</div>
+            <div class="rec-mini-body">
+              <div class="rec-mini-name">{{ name }}</div>
+              <div class="rec-mini-price">{{ price }}</div>
+              <button class="rec-mini-add" data-add-cart="{{ loop.index + 5 }}"
+                      onclick="event.stopPropagation()" aria-label="Tambah {{ name }}">
+                + Keranjang
+              </button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+    </div><!-- /items column -->
+
+    <!-- ════ SUMMARY CARD ════ -->
+    <aside aria-label="Ringkasan pesanan">
+      <div class="summary-card">
+        <div class="summary-card-header">
+          <i class="ti ti-receipt" aria-hidden="true"></i>
+          Ringkasan Pesanan
+        </div>
+        <div class="summary-card-body">
+
+          <!-- Free shipping progress -->
+          <div class="shipping-progress">
+            {% set total_val = namespace(v=0) %}
+            {% if items %}
+              {% for i in items %}{% set total_val.v = total_val.v + i.harga_usd * i.jumlah %}{% endfor %}
+            {% else %}
+              {% set total_val.v = 86.96 * 2 + 54.20 + 65.55 %}
+            {% endif %}
+            {% set ship_thresh = 150 %}
+            {% set ship_pct = [[(total_val.v / ship_thresh * 100)|round|int, 0]|max, 100]|min %}
+            {% if total_val.v >= ship_thresh %}
+            <div class="summary-row saving">
+              <span>🎉 Gratis ongkir sudah didapat!</span>
+            </div>
+            {% else %}
+            <div class="shipping-progress-label">
+              <span>Tambah <strong>${{ '%.2f'|format(ship_thresh - total_val.v) }}</strong> lagi untuk gratis ongkir</span>
+              <span>{{ ship_pct }}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="ship-bar" style="width:{{ ship_pct }}%"></div>
+            </div>
+            {% endif %}
+          </div>
+
+          <!-- Coupon -->
+          <div class="coupon-wrap">
+            <input class="coupon-input" type="text" id="coupon-input"
+                   placeholder="Kode kupon..." aria-label="Kode kupon" />
+            <button class="coupon-btn" onclick="applyCoupon()" aria-label="Terapkan kupon">Pakai</button>
+          </div>
+          <div class="form-error hidden" id="coupon-err" style="margin-bottom:10px; font-size:12px; color:var(--red);"></div>
+          <div class="form-hint hidden" id="coupon-ok" style="margin-bottom:10px; font-size:12px; color:var(--green);"></div>
+
+          <!-- Price rows -->
+          <div class="summary-row">
+            <span>Subtotal (<span id="sum-count">{{ items|length if items else 3 }}</span> produk)</span>
+            <span id="sum-subtotal">${{ '%.2f'|format(total if total else total_val.v) }}</span>
+          </div>
+          <div class="summary-row discount hidden" id="row-discount">
+            <span>Diskon kupon</span>
+            <span id="sum-discount">-$0.00</span>
+          </div>
+          <div class="summary-row">
+            <span>Ongkos kirim</span>
+            <span id="sum-ship">
+              {% if total_val.v >= ship_thresh %}
+                <span style="color:var(--green)">Gratis</span>
+              {% else %}
+                $8.00
+              {% endif %}
+            </span>
+          </div>
+
+          <div class="summary-divider"></div>
+
+          <div class="summary-row total">
+            <span>Total</span>
+            <span id="sum-total">
+              ${{ '%.2f'|format((total if total else total_val.v) + (0 if total_val.v >= ship_thresh else 8)) }}
+            </span>
+          </div>
+
+          <!-- Checkout button -->
+          <a href="{{ url_for('checkout') }}" id="btn-checkout"
+             class="btn-checkout" role="button" aria-label="Lanjut ke checkout">
+            <i class="ti ti-lock" aria-hidden="true"></i>
+            Lanjut ke Checkout
+          </a>
+
+          <p style="text-align:center; font-size:12px; color:var(--text-muted); margin-top:10px;">
+            Dengan melanjutkan, kamu menyetujui <a href="#" style="color:var(--green)">syarat & ketentuan</a>
+          </p>
+
+          <!-- Safe checkout badges -->
+          <div class="safe-badges">
+            <div class="safe-badge">
+              <i class="ti ti-shield-lock" aria-hidden="true"></i>
+              <span>Pembayaran<br>Aman</span>
+            </div>
+            <div class="safe-badge">
+              <i class="ti ti-rotate" aria-hidden="true"></i>
+              <span>Retur<br>7 Hari</span>
+            </div>
+            <div class="safe-badge">
+              <i class="ti ti-truck" aria-hidden="true"></i>
+              <span>Pengiriman<br>Terjamin</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </aside>
+
+  </div><!-- /cart-layout -->
+
+  {% else %}
+
+  <!-- Empty state -->
+  <div class="cart-empty">
+    <div class="cart-empty-icon">🛒</div>
+    <h3>Keranjang kamu masih kosong</h3>
+    <p>Yuk, temukan produk UMKM perabotan rumah terbaik!</p>
+    <a href="{{ url_for('cari') }}" class="btn btn-primary btn-lg">
+      <i class="ti ti-search" aria-hidden="true"></i> Mulai Belanja
+    </a>
+    <div style="margin-top:20px">
+      <a href="{{ url_for('cari', hidden_gem=1) }}" style="font-size:13.5px; color:var(--text-muted)">
+        Atau lihat Hidden Gem hari ini →
+      </a>
+    </div>
+  </div>
+
+  {% endif %}
+
+</div><!-- /cart-page -->
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  /* ── State ────────────────────────────────────────────────── */
+  const SHIP_THRESH  = 150;
+  const SHIP_COST    = 8.00;
+  let discountAmount = 0;
+  let discountApplied = false;
+
+  /* ── Helpers ──────────────────────────────────────────────── */
+  function getItemPrice(id) {
+    const input = document.getElementById(`qty-${id}`);
+    return parseFloat(input?.dataset.price || 0);
+  }
+  function getItemQty(id) {
+    return parseInt(document.getElementById(`qty-${id}`)?.value || 1);
+  }
+
+  function recalcAll() {
+    let subtotal = 0;
+    let count    = 0;
+    document.querySelectorAll('.cart-item').forEach(item => {
+      const id  = item.dataset.id;
+      const qty = getItemQty(id);
+      const pr  = getItemPrice(id);
+      subtotal += pr * qty;
+      count++;
+    });
+
+    const shipFree  = subtotal >= SHIP_THRESH;
+    const ship      = shipFree ? 0 : SHIP_COST;
+    const total     = subtotal - discountAmount + ship;
+
+    // DOM updates
+    el('sum-count')?.innerText !== undefined && (el('sum-count').textContent = count);
+    setText('sum-subtotal', `$${subtotal.toFixed(2)}`);
+    setText('sum-total',    `$${total.toFixed(2)}`);
+
+    const shipEl = el('sum-ship');
+    if (shipEl) shipEl.innerHTML = shipFree
+      ? '<span style="color:var(--green)">Gratis</span>'
+      : `$${SHIP_COST.toFixed(2)}`;
+
+    // Progress bar
+    const pct = Math.min(Math.round(subtotal / SHIP_THRESH * 100), 100);
+    const bar = el('ship-bar');
+    if (bar) bar.style.width = pct + '%';
+
+    // Discount row
+    if (discountAmount > 0) {
+      el('row-discount')?.classList.remove('hidden');
+      setText('sum-discount', `-$${discountAmount.toFixed(2)}`);
+    }
+
+    updateSelectedCount();
+  }
+
+  function el(id)       { return document.getElementById(id); }
+  function setText(id, t) { const e = el(id); if (e) e.textContent = t; }
+
+  /* ── Qty control ─────────────────────────────────────────── */
+  function setQty(id, newQty) {
+    const input = document.getElementById(`qty-${id}`);
+    const mprice = document.getElementById(`mprice-${id}`);
+    const dprice = document.getElementById(`price-${id}`);
+    if (!input) return;
+
+    const max = parseInt(input.max || 99);
+    const n   = Math.min(Math.max(1, newQty), max);
+    input.value = n;
+
+    const unitPrice = getItemPrice(id);
+    const lineTotal = (unitPrice * n).toFixed(2);
+    if (dprice)  dprice.textContent  = `$${lineTotal}`;
+    if (mprice)  mprice.textContent  = `$${lineTotal}`;
+
+    // Disable/enable buttons
+    const wrap   = input.closest('.qty-ctrl');
+    const minus  = wrap?.querySelector('[data-action="minus"]');
+    const plus   = wrap?.querySelector('[data-action="plus"]');
+    if (minus) minus.disabled = n <= 1;
+    if (plus)  plus.disabled  = n >= max;
+
+    // Sync to server
+    syncQty(id, n);
+    recalcAll();
+  }
+
+  async function syncQty(itemId, qty) {
+    try {
+      await fetch('/api/cart/update', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_item: itemId, jumlah: qty }),
+      });
+    } catch { /* offline — local state still updated */ }
+  }
+
+  // Event delegation for qty buttons
+  document.getElementById('cart-items-list')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const id  = btn.dataset.id;
+    const qty = getItemQty(id);
+    setQty(id, btn.dataset.action === 'plus' ? qty + 1 : qty - 1);
+  });
+
+  // Init all qty buttons
+  document.querySelectorAll('.cart-item').forEach(item => {
+    const id = item.dataset.id;
+    setQty(id, getItemQty(id)); // run once to set button states
+  });
+
+  /* ── Remove item ─────────────────────────────────────────── */
+  window.removeItem = async (id) => {
+    const item = document.getElementById(`item-${id}`);
+    if (!item) return;
+
+    // Optimistic UI
+    item.classList.add('removing');
+    setTimeout(() => {
+      item.remove();
+      recalcAll();
+      // Show empty state if no items
+      if (!document.querySelector('.cart-item')) {
+        el('cart-items-list').innerHTML = `
+          <div class="cart-empty" style="border:none;padding:40px 20px;">
+            <div class="cart-empty-icon">🛒</div>
+            <h3>Keranjang kosong</h3>
+            <p>Semua produk sudah dihapus</p>
+            <a href="/cari" class="btn btn-primary">Belanja lagi</a>
+          </div>`;
+        el('btn-checkout')?.setAttribute('style','pointer-events:none;opacity:.4');
+      }
+    }, 320);
+
+    try {
+      await fetch('/api/cart/remove', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_item: id }),
+      });
+      Toast.show('Produk dihapus dari keranjang');
+    } catch { Toast.show('Gagal menghapus, coba lagi', 'error'); }
+  };
+
+  /* ── Move to wishlist ────────────────────────────────────── */
+  window.moveToWishlist = (id, name) => {
+    Toast.show(`"${name}" dipindahkan ke wishlist ♡`, 'success');
+    removeItem(id);
+  };
+
+  /* ── Select all ──────────────────────────────────────────── */
+  function updateSelectedCount() {
+    const checked = document.querySelectorAll('.item-checkbox:checked').length;
+    const total   = document.querySelectorAll('.item-checkbox').length;
+    const countEl = el('selected-count');
+    if (countEl) countEl.textContent = `${checked} dari ${total} dipilih`;
+    const allChk = el('select-all');
+    if (allChk) allChk.indeterminate = checked > 0 && checked < total;
+    if (allChk) allChk.checked = checked === total && total > 0;
+  }
+
+  el('select-all')?.addEventListener('change', function() {
+    document.querySelectorAll('.item-checkbox').forEach(cb => cb.checked = this.checked);
+    updateSelectedCount();
+  });
+  document.querySelectorAll('.item-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedCount);
+  });
+
+  /* ── Coupon ──────────────────────────────────────────────── */
+  const COUPONS = {
+    'UMKM10': 10,
+    'HIDDEN5':  5,
+    'RUMAHKITA': 15,
+  };
+
+  window.applyCoupon = () => {
+    const code = el('coupon-input')?.value.trim().toUpperCase();
+    const errEl = el('coupon-err');
+    const okEl  = el('coupon-ok');
+
+    if (!code) { showCouponMsg(errEl, 'Masukkan kode kupon terlebih dahulu', 'error'); return; }
+    if (discountApplied) { showCouponMsg(errEl, 'Kupon sudah diterapkan', 'error'); return; }
+
+    const disc = COUPONS[code];
+    if (disc) {
+      discountAmount  = disc;
+      discountApplied = true;
+      if (el('coupon-input')) el('coupon-input').disabled = true;
+      showCouponMsg(okEl, `✓ Kupon "${code}" — hemat $${disc.toFixed(2)}`, 'ok');
+      recalcAll();
+    } else {
+      showCouponMsg(errEl, 'Kode kupon tidak valid atau sudah kadaluarsa', 'error');
+    }
+  };
+
+  function showCouponMsg(targetEl, msg, type) {
+    [el('coupon-err'), el('coupon-ok')].forEach(e => e?.classList.add('hidden'));
+    if (!targetEl) return;
+    targetEl.textContent = msg;
+    targetEl.classList.remove('hidden');
+    setTimeout(() => targetEl.classList.add('hidden'), 4000);
+  }
+
+  // Coupon on Enter
+  el('coupon-input')?.addEventListener('keydown', e => { if (e.key === 'Enter') window.applyCoupon(); });
+
+  /* ── Stagger animation ───────────────────────────────────── */
+  document.querySelectorAll('.cart-item').forEach((item, i) => {
+    item.style.opacity = '0';
+    item.style.transform = 'translateY(14px)';
+    item.style.transition = 'opacity .36s ease, transform .36s ease';
+    setTimeout(() => {
+      item.style.opacity = '1';
+      item.style.transform = 'translateY(0)';
+    }, 60 + i * 70);
+  });
+
+  /* ── Initial recalc ──────────────────────────────────────── */
+  recalcAll();
+  updateSelectedCount();
+
+});
+</script>
+{% endblock %}

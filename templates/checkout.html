@@ -1,0 +1,780 @@
+{% extends "base.html" %}
+{% block title %}Checkout{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ================================================================
+   checkout.css — Checkout page
+================================================================ */
+
+/* ── Wrapper ──────────────────────────────────────────────── */
+.checkout-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 4vw, 48px) 64px;
+}
+
+/* ── Step indicator ───────────────────────────────────────── */
+.checkout-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin-bottom: 36px;
+}
+.step-node {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 6px;
+  position: relative;
+}
+.step-circle {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 600;
+  transition: all .3s;
+  border: 2px solid var(--border);
+  background: var(--white);
+  color: var(--text-muted);
+}
+.step-circle.done   { background: var(--green); border-color: var(--green); color: var(--white); }
+.step-circle.active { background: var(--brown); border-color: var(--brown); color: var(--white); box-shadow: 0 0 0 4px rgba(92,61,46,.15); }
+.step-label {
+  font-size: 11.5px; color: var(--text-muted); white-space: nowrap;
+  font-weight: 500;
+}
+.step-label.active { color: var(--brown); font-weight: 600; }
+.step-label.done   { color: var(--green); }
+.step-line {
+  width: clamp(40px, 8vw, 90px);
+  height: 2px;
+  background: var(--border);
+  margin-bottom: 22px;
+  transition: background .4s;
+}
+.step-line.done { background: var(--green); }
+
+/* ── Main layout ──────────────────────────────────────────── */
+.checkout-layout {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 28px;
+  align-items: start;
+}
+
+/* ── Section card ─────────────────────────────────────────── */
+.form-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  margin-bottom: 16px;
+  transition: box-shadow .25s;
+}
+.form-card:focus-within { box-shadow: 0 0 0 3px rgba(45,106,79,.1); }
+.form-card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-light);
+  display: flex; align-items: center; gap: 10px;
+}
+.form-card-header h2 {
+  font-family: var(--font-sans);
+  font-size: 15px; font-weight: 600; color: var(--text);
+}
+.form-card-header .step-num {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--green); color: var(--white);
+  font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.form-card-body { padding: 20px; }
+
+/* ── Form elements ────────────────────────────────────────── */
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+.field-group:last-child { margin-bottom: 0; }
+.field-label {
+  font-size: 12.5px; font-weight: 500;
+  color: var(--text-muted); letter-spacing: .01em;
+}
+.field-label span { color: var(--red); margin-left: 2px; }
+.field-input, .field-select, .field-textarea {
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: 14px; color: var(--text);
+  background: var(--white); width: 100%;
+  transition: border-color .2s, box-shadow .2s;
+}
+.field-input:focus, .field-select:focus, .field-textarea:focus {
+  outline: none;
+  border-color: var(--green-mid);
+  box-shadow: 0 0 0 3px rgba(82,183,136,.12);
+}
+.field-input.error { border-color: var(--red); }
+.field-hint  { font-size: 11.5px; color: var(--text-muted); }
+.field-error { font-size: 11.5px; color: var(--red); display: none; }
+.field-error.show { display: block; }
+.field-textarea { resize: vertical; min-height: 72px; }
+
+/* Kota select with icon prefix */
+.field-prefix-wrap { position: relative; }
+.field-prefix-wrap .field-input { padding-left: 38px; }
+.field-prefix-icon {
+  position: absolute; left: 12px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted); font-size: 15px; pointer-events: none;
+}
+
+/* ── Shipping method cards ────────────────────────────────── */
+.ship-options { display: flex; flex-direction: column; gap: 10px; }
+.ship-card {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-md); cursor: pointer;
+  transition: all .2s; position: relative;
+}
+.ship-card:hover { border-color: var(--green-mid); }
+.ship-card.selected { border-color: var(--green); background: var(--green-pale); }
+.ship-card input[type=radio] {
+  accent-color: var(--green); width: 17px; height: 17px; flex-shrink: 0;
+}
+.ship-icon {
+  width: 40px; height: 40px; border-radius: var(--r-sm);
+  background: var(--cream-dark);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.ship-card.selected .ship-icon { background: rgba(82,183,136,.15); }
+.ship-info { flex: 1; }
+.ship-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.ship-desc { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+.ship-price {
+  font-size: 14px; font-weight: 600; color: var(--green);
+  white-space: nowrap;
+}
+.ship-free { color: var(--green); }
+.ship-badge-fast {
+  position: absolute; top: -8px; right: 12px;
+  font-size: 10px; font-weight: 600;
+  background: var(--gem); color: var(--white);
+  padding: 2px 8px; border-radius: var(--r-pill);
+}
+
+/* ── Payment method cards ─────────────────────────────────── */
+.pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pay-card {
+  border: 1.5px solid var(--border); border-radius: var(--r-md);
+  padding: 14px 12px; text-align: center; cursor: pointer;
+  transition: all .2s; position: relative;
+}
+.pay-card:hover { border-color: var(--green-mid); }
+.pay-card.selected { border-color: var(--green); background: var(--green-pale); }
+.pay-card input[type=radio] {
+  position: absolute; top: 10px; right: 10px;
+  accent-color: var(--green); width: 15px; height: 15px;
+}
+.pay-card-icon { font-size: 26px; margin-bottom: 6px; }
+.pay-card-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.pay-card-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.pay-card.selected .pay-card-name { color: var(--green); }
+
+/* Payment detail box */
+.pay-detail {
+  margin-top: 14px; padding: 14px 16px;
+  background: var(--cream); border-radius: var(--r-sm);
+  border: 1px solid var(--border-light);
+  display: none;
+}
+.pay-detail.show { display: block; }
+.pay-detail-title { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
+.pay-detail-val {
+  font-family: var(--font-mono, monospace);
+  font-size: 1.15rem; font-weight: 700; color: var(--text);
+  letter-spacing: .04em;
+}
+.pay-detail-note { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+.pay-sim-notice {
+  margin-top: 12px; padding: 10px 12px;
+  background: var(--gem-pale); border-radius: var(--r-sm);
+  border: 1px solid rgba(233,168,37,.3);
+  font-size: 12.5px; color: #7a5000;
+  display: flex; align-items: center; gap: 7px;
+}
+
+/* ── Order note ───────────────────────────────────────────── */
+.order-note-toggle {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13.5px; color: var(--green); cursor: pointer;
+  background: none; border: none; padding: 0;
+  margin-top: 4px;
+}
+.order-note-toggle:hover { color: var(--brown); }
+.order-note-wrap { margin-top: 12px; display: none; }
+.order-note-wrap.show { display: block; }
+
+/* ── Summary sidebar ──────────────────────────────────────── */
+.checkout-summary {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  position: sticky; top: calc(var(--nav-h) + 16px);
+}
+.cs-header {
+  padding: 16px 20px; border-bottom: 1px solid var(--border-light);
+  font-size: 15px; font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 8px;
+}
+.cs-body { padding: 18px 20px; }
+.cs-item {
+  display: flex; gap: 11px; margin-bottom: 14px; align-items: flex-start;
+}
+.cs-item-img {
+  width: 52px; height: 52px; flex-shrink: 0;
+  background: var(--cream-dark); border-radius: var(--r-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; position: relative;
+}
+.cs-item-qty {
+  position: absolute; top: -6px; right: -6px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--brown); color: var(--white);
+  font-size: 10px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.cs-item-name { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.35; }
+.cs-item-sub  { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.cs-item-price { font-size: 13.5px; font-weight: 600; color: var(--green); margin-left: auto; flex-shrink: 0; }
+.cs-divider { height: 1px; background: var(--border-light); margin: 14px 0; }
+.cs-row {
+  display: flex; justify-content: space-between;
+  font-size: 13.5px; color: var(--text-muted); margin-bottom: 9px;
+}
+.cs-row.total {
+  font-size: 16px; font-weight: 700; color: var(--text);
+  padding-top: 14px; border-top: 2px solid var(--border); margin-top: 8px; margin-bottom: 0;
+}
+.cs-row.green { color: var(--green); }
+
+/* Checkout submit button */
+.btn-place-order {
+  width: 100%; padding: 15px;
+  background: var(--green); color: var(--white);
+  border: none; border-radius: var(--r-pill);
+  font-size: 15.5px; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  transition: background .2s, transform .15s;
+  margin-top: 18px;
+}
+.btn-place-order:hover { background: #225a3f; transform: translateY(-1px); }
+.btn-place-order:disabled { opacity: .5; pointer-events: none; }
+.btn-back-cart {
+  width: 100%; padding: 10px; margin-top: 10px;
+  background: none; border: 1.5px solid var(--border);
+  border-radius: var(--r-pill); font-size: 13.5px; color: var(--text-muted);
+  cursor: pointer; transition: all .18s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-back-cart:hover { border-color: var(--text-muted); color: var(--text); }
+
+/* Security note */
+.security-note {
+  display: flex; align-items: center; justify-content: center;
+  gap: 5px; font-size: 12px; color: var(--text-muted);
+  margin-top: 12px;
+}
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .checkout-layout { grid-template-columns: 1fr; }
+  .checkout-summary { position: static; }
+  /* Put summary first on mobile */
+  .checkout-summary { order: -1; }
+}
+@media (max-width: 500px) {
+  .field-row { grid-template-columns: 1fr; }
+  .pay-grid  { grid-template-columns: 1fr 1fr; }
+  .checkout-steps { gap: 0; }
+  .step-line { width: 28px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% set demo_items = [
+  ('🧹', 'Cleaning Spray Anti-Bac 500ml', 'Cleaning Supplies', 86.96, 2),
+  ('🌿', 'Plant Fertilizer Organik 1kg',  'Gardening Supplies', 54.20, 1),
+  ('🔌', 'Power Strip 5-Slot Surge',       'Electrical Supplies', 65.55, 1),
+] %}
+{% set render_items = items if items else demo_items %}
+{% set subtotal = total if total else 293.67 %}
+{% set ship_cost = 0 if subtotal >= 150 else 8.00 %}
+{% set grand_total = subtotal + ship_cost %}
+
+<div class="checkout-page">
+
+  <!-- ── Step indicator ───────────────────────────────────── -->
+  <nav class="checkout-steps" aria-label="Langkah checkout">
+    <div class="step-node">
+      <div class="step-circle done" aria-label="Selesai"><i class="ti ti-check"></i></div>
+      <span class="step-label done">Keranjang</span>
+    </div>
+    <div class="step-line done"></div>
+    <div class="step-node">
+      <div class="step-circle active" aria-current="step">2</div>
+      <span class="step-label active">Checkout</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step-node">
+      <div class="step-circle">3</div>
+      <span class="step-label">Pembayaran</span>
+    </div>
+    <div class="step-line"></div>
+    <div class="step-node">
+      <div class="step-circle">4</div>
+      <span class="step-label">Selesai</span>
+    </div>
+  </nav>
+
+  <form method="POST" action="{{ url_for('checkout') }}" id="checkout-form" novalidate>
+
+    <div class="checkout-layout">
+
+      <!-- ════ LEFT: FORM ════ -->
+      <div>
+
+        <!-- 1. Informasi Kontak -->
+        <div class="form-card">
+          <div class="form-card-header">
+            <div class="step-num">1</div>
+            <h2>Informasi Kontak</h2>
+          </div>
+          <div class="form-card-body">
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-label" for="nama">Nama lengkap <span>*</span></label>
+                <input class="field-input" type="text" id="nama" name="nama" required
+                       autocomplete="name"
+                       value="{{ current_user.nama if current_user else '' }}"
+                       placeholder="Nama penerima" />
+                <span class="field-error" id="err-nama">Nama wajib diisi</span>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="no_hp">No. HP <span>*</span></label>
+                <div class="field-prefix-wrap">
+                  <i class="ti ti-phone field-prefix-icon" aria-hidden="true"></i>
+                  <input class="field-input" type="tel" id="no_hp" name="no_hp" required
+                         autocomplete="tel" placeholder="08xxxxxxxxxx"
+                         value="{{ request.form.get('no_hp','') }}" />
+                </div>
+                <span class="field-error" id="err-hp">Nomor HP wajib diisi</span>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="email">Email</label>
+              <input class="field-input" type="email" id="email" name="email"
+                     autocomplete="email"
+                     value="{{ current_user.email if current_user else '' }}"
+                     placeholder="Email untuk konfirmasi pesanan" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Alamat Pengiriman -->
+        <div class="form-card">
+          <div class="form-card-header">
+            <div class="step-num">2</div>
+            <h2>Alamat Pengiriman</h2>
+          </div>
+          <div class="form-card-body">
+            <div class="field-group">
+              <label class="field-label" for="alamat">Alamat lengkap <span>*</span></label>
+              <textarea class="field-input field-textarea" id="alamat" name="alamat" required
+                        placeholder="Jl. Contoh No. 12, RT 01/RW 02, Kelurahan, Kecamatan">{{ request.form.get('alamat','') }}</textarea>
+              <span class="field-error" id="err-alamat">Alamat wajib diisi</span>
+            </div>
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-label" for="kota">Kota <span>*</span></label>
+                <select class="field-input field-select" id="kota" name="kota" required>
+                  <option value="">Pilih kota...</option>
+                  {% for k in ['Jakarta','Surabaya','Bandung','Medan','Semarang','Makassar','Yogyakarta','Palembang','Solo','Denpasar','Lainnya'] %}
+                  <option value="{{ k }}"
+                    {% if request.form.get('kota')==k or (current_user and current_user.kota==k) %}selected{% endif %}>
+                    {{ k }}
+                  </option>
+                  {% endfor %}
+                </select>
+                <span class="field-error" id="err-kota">Kota wajib dipilih</span>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="kode_pos">Kode Pos</label>
+                <input class="field-input" type="text" id="kode_pos" name="kode_pos"
+                       maxlength="5" placeholder="12345"
+                       value="{{ request.form.get('kode_pos','') }}" />
+              </div>
+            </div>
+            <div class="field-group" style="margin-bottom:0">
+              <label class="field-label" for="provinsi">Provinsi</label>
+              <select class="field-input field-select" id="provinsi" name="provinsi">
+                <option value="">Pilih provinsi...</option>
+                {% for p in ['DKI Jakarta','Jawa Barat','Jawa Tengah','Jawa Timur','DIY Yogyakarta','Bali','Sumatera Utara','Sumatera Selatan','Sulawesi Selatan','Lainnya'] %}
+                <option value="{{ p }}" {% if request.form.get('provinsi')==p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Order note toggle -->
+            <button type="button" class="order-note-toggle" id="note-toggle"
+                    aria-expanded="false" aria-controls="note-wrap">
+              <i class="ti ti-message-2" aria-hidden="true"></i>
+              Tambah catatan untuk penjual
+            </button>
+            <div class="order-note-wrap" id="note-wrap">
+              <textarea class="field-input field-textarea" name="catatan" id="catatan"
+                        placeholder="Contoh: tolong dibungkus rapi, warna bebas, dll."
+                        style="min-height:64px">{{ request.form.get('catatan','') }}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Metode Pengiriman -->
+        <div class="form-card">
+          <div class="form-card-header">
+            <div class="step-num">3</div>
+            <h2>Metode Pengiriman</h2>
+          </div>
+          <div class="form-card-body">
+            <div class="ship-options" role="radiogroup" aria-label="Pilih metode pengiriman">
+
+              <label class="ship-card selected" id="ship-reg">
+                <input type="radio" name="pengiriman" value="reguler" checked onchange="selectShip(this)" />
+                <div class="ship-icon">🚚</div>
+                <div class="ship-info">
+                  <div class="ship-name">Reguler</div>
+                  <div class="ship-desc">Estimasi 3–5 hari kerja</div>
+                </div>
+                <div class="ship-price" id="ship-price-reg">
+                  {% if subtotal >= 150 %}
+                    <span class="ship-free">Gratis</span>
+                  {% else %}
+                    $8.00
+                  {% endif %}
+                </div>
+              </label>
+
+              <label class="ship-card" id="ship-exp">
+                <span class="ship-badge-fast">⚡ Cepat</span>
+                <input type="radio" name="pengiriman" value="express" onchange="selectShip(this)" />
+                <div class="ship-icon">✈️</div>
+                <div class="ship-info">
+                  <div class="ship-name">Express</div>
+                  <div class="ship-desc">Estimasi 1–2 hari kerja</div>
+                </div>
+                <div class="ship-price">$18.00</div>
+              </label>
+
+              <label class="ship-card" id="ship-same">
+                <input type="radio" name="pengiriman" value="same_day" onchange="selectShip(this)" />
+                <div class="ship-icon">🏍</div>
+                <div class="ship-info">
+                  <div class="ship-name">Same Day</div>
+                  <div class="ship-desc">Hanya kota tertentu · Tiba hari ini</div>
+                </div>
+                <div class="ship-price">$25.00</div>
+              </label>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Metode Pembayaran -->
+        <div class="form-card">
+          <div class="form-card-header">
+            <div class="step-num">4</div>
+            <h2>Metode Pembayaran</h2>
+          </div>
+          <div class="form-card-body">
+
+            <div class="pay-grid" role="radiogroup" aria-label="Pilih metode pembayaran">
+              {% for val, icon, name, desc in [
+                ('Transfer Bank', '🏦', 'Transfer Bank', 'BCA · Mandiri · BNI'),
+                ('E-Wallet',      '📱', 'E-Wallet',      'GoPay · OVO · Dana'),
+                ('COD',           '💵', 'COD',           'Bayar di tempat'),
+                ('Kartu Debit',   '💳', 'Kartu Debit',   'Visa · Mastercard'),
+              ] %}
+              <label class="pay-card {% if loop.first %}selected{% endif %}"
+                     id="pay-{{ loop.index }}">
+                <input type="radio" name="metode_bayar" value="{{ val }}"
+                       {% if loop.first %}checked{% endif %}
+                       onchange="selectPay('{{ val }}', this)" />
+                <div class="pay-card-icon" aria-hidden="true">{{ icon }}</div>
+                <div class="pay-card-name">{{ name }}</div>
+                <div class="pay-card-desc">{{ desc }}</div>
+              </label>
+              {% endfor %}
+            </div>
+
+            <!-- Detail box per metode -->
+            <div class="pay-detail show" id="pay-detail-Transfer Bank">
+              <div class="pay-detail-title">Nomor Rekening Tujuan (simulasi)</div>
+              <div class="pay-detail-val">BCA 1234-5678-90</div>
+              <div class="pay-detail-note">
+                a.n. <strong>PT Rumahkita Indonesia</strong><br>
+                Transfer sesuai jumlah total. Konfirmasi otomatis dalam 5 menit.
+              </div>
+              <div class="pay-sim-notice">
+                <i class="ti ti-info-circle" aria-hidden="true"></i>
+                Ini pembayaran simulasi — tidak ada transfer uang nyata.
+              </div>
+            </div>
+
+            <div class="pay-detail" id="pay-detail-E-Wallet">
+              <div class="pay-detail-title">Nomor E-Wallet</div>
+              <div class="pay-detail-val">0812-3456-7890</div>
+              <div class="pay-detail-note">
+                Kirim ke GoPay / OVO / Dana atas nama <strong>Rumahkita.id</strong>
+              </div>
+              <div class="pay-sim-notice">
+                <i class="ti ti-info-circle" aria-hidden="true"></i>
+                Ini pembayaran simulasi — tidak ada transfer uang nyata.
+              </div>
+            </div>
+
+            <div class="pay-detail" id="pay-detail-COD">
+              <div class="pay-detail-title">Bayar di Tempat (COD)</div>
+              <div class="pay-detail-note">
+                Siapkan uang tunai senilai total pesanan saat kurir tiba.<br>
+                COD tersedia untuk area tertentu.
+              </div>
+            </div>
+
+            <div class="pay-detail" id="pay-detail-Kartu Debit">
+              <div class="pay-detail-title">Nomor Kartu (simulasi)</div>
+              <div class="pay-detail-val">•••• •••• •••• 1234</div>
+              <div class="pay-detail-note">
+                Pembayaran diproses secara aman. Visa / Mastercard diterima.
+              </div>
+              <div class="pay-sim-notice">
+                <i class="ti ti-info-circle" aria-hidden="true"></i>
+                Ini pembayaran simulasi — tidak ada charge nyata.
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div><!-- /left form -->
+
+      <!-- ════ RIGHT: SUMMARY ════ -->
+      <aside>
+        <div class="checkout-summary" aria-label="Ringkasan pesanan">
+          <div class="cs-header">
+            <i class="ti ti-receipt" aria-hidden="true"></i>
+            Ringkasan Pesanan
+          </div>
+          <div class="cs-body">
+
+            <!-- Item list -->
+            {% if items %}
+              {% for item in items %}
+              <div class="cs-item">
+                <div class="cs-item-img">
+                  📦
+                  <div class="cs-item-qty">{{ item.jumlah }}</div>
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div class="cs-item-name">{{ item.nama_produk }}</div>
+                  <div class="cs-item-sub">{{ item.subkategori }}</div>
+                </div>
+                <div class="cs-item-price">${{ '%.2f'|format(item.harga_usd * item.jumlah) }}</div>
+              </div>
+              {% endfor %}
+            {% else %}
+              {% for emoji, name, sub, price, qty in demo_items %}
+              <div class="cs-item">
+                <div class="cs-item-img" aria-hidden="true">
+                  {{ emoji }}
+                  <div class="cs-item-qty">{{ qty }}</div>
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div class="cs-item-name">{{ name }}</div>
+                  <div class="cs-item-sub">{{ sub }}</div>
+                </div>
+                <div class="cs-item-price">${{ '%.2f'|format(price * qty) }}</div>
+              </div>
+              {% endfor %}
+            {% endif %}
+
+            <div class="cs-divider"></div>
+
+            <!-- Price breakdown -->
+            <div class="cs-row">
+              <span>Subtotal</span>
+              <span>${{ '%.2f'|format(subtotal) }}</span>
+            </div>
+            <div class="cs-row green">
+              <span>Diskon kupon</span>
+              <span id="cs-discount" class="hidden">-$0.00</span>
+              <span id="cs-no-discount">—</span>
+            </div>
+            <div class="cs-row">
+              <span>Ongkos kirim</span>
+              <span id="cs-ship">
+                {% if subtotal >= 150 %}
+                  <span style="color:var(--green)">Gratis</span>
+                {% else %}
+                  $8.00
+                {% endif %}
+              </span>
+            </div>
+            <div class="cs-row total">
+              <span>Total</span>
+              <span id="cs-total">${{ '%.2f'|format(grand_total) }}</span>
+            </div>
+
+            <!-- Place order -->
+            <button type="submit" class="btn-place-order" id="btn-place"
+                    form="checkout-form" aria-label="Buat pesanan">
+              <i class="ti ti-lock" aria-hidden="true"></i>
+              Buat Pesanan
+            </button>
+
+            <button type="button" class="btn-back-cart"
+                    onclick="window.location.href='{{ url_for('keranjang') }}'">
+              <i class="ti ti-arrow-left" aria-hidden="true"></i>
+              Kembali ke keranjang
+            </button>
+
+            <div class="security-note">
+              <i class="ti ti-shield-check" style="color:var(--green);font-size:14px" aria-hidden="true"></i>
+              Transaksi dienkripsi & aman
+            </div>
+
+          </div>
+        </div>
+      </aside>
+
+    </div><!-- /checkout-layout -->
+  </form>
+
+</div><!-- /checkout-page -->
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  const SHIP_COSTS = { reguler: {{ 0 if subtotal >= 150 else 8 }}, express: 18, same_day: 25 };
+  const SUBTOTAL   = {{ subtotal }};
+  let   currentShip = {{ 0 if subtotal >= 150 else 8 }};
+
+  /* ── Shipping card select ───────────────────────────────── */
+  window.selectShip = function(radio) {
+    document.querySelectorAll('.ship-card').forEach(c => c.classList.remove('selected'));
+    radio.closest('.ship-card').classList.add('selected');
+    currentShip = SHIP_COSTS[radio.value] ?? 8;
+    recalcSummary();
+  };
+
+  /* ── Payment card select ────────────────────────────────── */
+  window.selectPay = function(val, radio) {
+    document.querySelectorAll('.pay-card').forEach(c => c.classList.remove('selected'));
+    radio.closest('.pay-card').classList.add('selected');
+    document.querySelectorAll('.pay-detail').forEach(d => d.classList.remove('show'));
+    const detail = document.getElementById(`pay-detail-${val}`);
+    if (detail) detail.classList.add('show');
+  };
+
+  /* ── Recalculate summary ────────────────────────────────── */
+  function recalcSummary() {
+    const total = SUBTOTAL + currentShip;
+    const shipEl = document.getElementById('cs-ship');
+    if (shipEl) {
+      shipEl.innerHTML = currentShip === 0
+        ? '<span style="color:var(--green)">Gratis</span>'
+        : `$${currentShip.toFixed(2)}`;
+    }
+    const totalEl = document.getElementById('cs-total');
+    if (totalEl) totalEl.textContent = `$${total.toFixed(2)}`;
+  }
+
+  /* ── Order note toggle ──────────────────────────────────── */
+  const noteToggle = document.getElementById('note-toggle');
+  const noteWrap   = document.getElementById('note-wrap');
+  noteToggle?.addEventListener('click', () => {
+    const open = noteWrap.classList.toggle('show');
+    noteToggle.setAttribute('aria-expanded', open.toString());
+    noteToggle.innerHTML = open
+      ? '<i class="ti ti-x"></i> Sembunyikan catatan'
+      : '<i class="ti ti-message-2"></i> Tambah catatan untuk penjual';
+    if (open) document.getElementById('catatan')?.focus();
+  });
+
+  /* ── Form validation ────────────────────────────────────── */
+  function showErr(id, show) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('show', show);
+  }
+  function validate() {
+    let ok = true;
+    const nama  = document.getElementById('nama')?.value.trim();
+    const hp    = document.getElementById('no_hp')?.value.trim();
+    const alamat= document.getElementById('alamat')?.value.trim();
+    const kota  = document.getElementById('kota')?.value;
+
+    if (!nama || nama.length < 2) { showErr('err-nama',   true); ok = false; }
+    else                           showErr('err-nama',   false);
+
+    if (!hp  || hp.length < 9)    { showErr('err-hp',     true); ok = false; }
+    else                           showErr('err-hp',     false);
+
+    if (!alamat || alamat.length < 10) { showErr('err-alamat', true); ok = false; }
+    else                                showErr('err-alamat', false);
+
+    if (!kota)  { showErr('err-kota',   true); ok = false; }
+    else         showErr('err-kota',   false);
+
+    return ok;
+  }
+
+  document.getElementById('checkout-form')?.addEventListener('submit', function(e) {
+    if (!validate()) {
+      e.preventDefault();
+      Toast.show('Lengkapi semua kolom yang wajib diisi', 'error');
+      // Scroll to first error
+      const firstErr = document.querySelector('.field-error.show');
+      firstErr?.closest('.field-group')?.scrollIntoView({ behavior:'smooth', block:'center' });
+      return;
+    }
+    const btn = document.getElementById('btn-place');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Memproses pesanan...';
+  });
+
+  // Live clear error on input
+  ['nama','no_hp','alamat','kota'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', () => {
+      const errMap = { nama:'err-nama', no_hp:'err-hp', alamat:'err-alamat', kota:'err-kota' };
+      showErr(errMap[id], false);
+    });
+  });
+
+  /* ── Stagger animation on cards ─────────────────────────── */
+  document.querySelectorAll('.form-card').forEach((card, i) => {
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(16px)';
+    card.style.transition = 'opacity .38s ease, transform .38s ease';
+    setTimeout(() => {
+      card.style.opacity = '1';
+      card.style.transform = 'translateY(0)';
+    }, 80 + i * 90);
+  });
+
+});
+</script>
+{% endblock %}
