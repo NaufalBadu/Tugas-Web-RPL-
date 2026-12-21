@@ -1,366 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Pembayaran{% endblock %}
 
-{% block extra_css %}
-<style>
-/* ================================================================
-   pembayaran.css — Payment simulation page
-================================================================ */
-
-/* ── Wrapper ──────────────────────────────────────────────── */
-.pay-page {
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 28px clamp(16px,4vw,48px) 64px;
-}
-
-/* ── Step indicator (sama dengan checkout, step 3 aktif) ──── */
-.checkout-steps {
-  display: flex; align-items: center; justify-content: center;
-  gap: 0; margin-bottom: 36px;
-}
-.step-node { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.step-circle {
-  width: 36px; height: 36px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 14px; font-weight: 600;
-  border: 2px solid var(--border); background: var(--white); color: var(--text-muted);
-  transition: all .3s;
-}
-.step-circle.done   { background: var(--green); border-color: var(--green); color: var(--white); }
-.step-circle.active { background: var(--brown); border-color: var(--brown); color: var(--white); box-shadow: 0 0 0 4px rgba(92,61,46,.15); }
-.step-label { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; font-weight: 500; }
-.step-label.done   { color: var(--green); }
-.step-label.active { color: var(--brown); font-weight: 600; }
-.step-line { width: clamp(40px,8vw,90px); height: 2px; background: var(--border); margin-bottom: 22px; transition: background .4s; }
-.step-line.done { background: var(--green); }
-
-/* ── Main layout ──────────────────────────────────────────── */
-.pay-layout {
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 24px;
-  align-items: start;
-}
-
-/* ── Left panel: payment method ───────────────────────────── */
-.pay-panel {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-}
-.pay-panel-header {
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--border-light);
-  display: flex; align-items: center; gap: 10px;
-}
-.pay-panel-header h2 { font-family: var(--font-sans); font-size: 15px; font-weight: 600; }
-.pay-panel-body { padding: 22px; }
-
-/* Method tabs */
-.method-tabs {
-  display: flex; gap: 0;
-  border: 1.5px solid var(--border);
-  border-radius: var(--r-md);
-  overflow: hidden; margin-bottom: 22px;
-}
-.method-tab {
-  flex: 1; padding: 11px 8px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  background: var(--white); border: none; cursor: pointer;
-  font-size: 12px; font-weight: 500; color: var(--text-muted);
-  border-right: 1.5px solid var(--border);
-  transition: all .2s;
-}
-.method-tab:last-child { border-right: none; }
-.method-tab i { font-size: 20px; }
-.method-tab:hover { background: var(--cream-dark); color: var(--text); }
-.method-tab.active {
-  background: var(--brown); color: var(--white);
-}
-.method-tab.active i { color: var(--gem); }
-
-/* Method panels */
-.method-panel { display: none; }
-.method-panel.active { display: block; }
-
-/* ── Transfer Bank panel ──────────────────────────────────── */
-.bank-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
-.bank-card {
-  display: flex; align-items: center; gap: 14px;
-  padding: 14px 16px;
-  border: 1.5px solid var(--border); border-radius: var(--r-md);
-  cursor: pointer; transition: all .2s;
-  position: relative;
-}
-.bank-card:hover { border-color: var(--green-mid); }
-.bank-card.selected { border-color: var(--green); background: var(--green-pale); }
-.bank-card input[type=radio] { accent-color: var(--green); width: 17px; height: 17px; flex-shrink: 0; }
-.bank-logo {
-  width: 48px; height: 32px;
-  background: var(--cream-dark); border-radius: 6px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-weight: 800; color: var(--brown-mid);
-  letter-spacing: .02em; flex-shrink: 0;
-}
-.bank-name { font-size: 14px; font-weight: 600; color: var(--text); }
-.bank-no   { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
-.bank-copy-btn {
-  margin-left: auto; padding: 5px 10px;
-  background: var(--cream-dark); border: 1px solid var(--border);
-  border-radius: var(--r-sm); font-size: 12px; color: var(--text-muted);
-  cursor: pointer; transition: all .18s; flex-shrink: 0;
-  display: flex; align-items: center; gap: 4px;
-}
-.bank-copy-btn:hover { background: var(--green-pale); color: var(--green); border-color: var(--green-mid); }
-.bank-copy-btn.copied { background: var(--green); color: var(--white); border-color: var(--green); }
-
-/* Transfer instructions */
-.transfer-steps {
-  background: var(--cream);
-  border-radius: var(--r-sm); padding: 14px 16px;
-  margin-bottom: 18px;
-}
-.transfer-steps-title { font-size: 12.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px; }
-.transfer-step {
-  display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-start;
-  font-size: 13.5px; color: var(--text-mid);
-}
-.transfer-step:last-child { margin-bottom: 0; }
-.step-num-sm {
-  width: 20px; height: 20px; border-radius: 50%;
-  background: var(--green); color: var(--white);
-  font-size: 11px; font-weight: 700;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;
-}
-
-/* ── E-Wallet panel ───────────────────────────────────────── */
-.ewallet-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 20px; }
-.ewallet-card {
-  padding: 16px 12px; border: 1.5px solid var(--border);
-  border-radius: var(--r-md); text-align: center; cursor: pointer;
-  transition: all .2s; position: relative;
-}
-.ewallet-card:hover { border-color: var(--green-mid); }
-.ewallet-card.selected { border-color: var(--green); background: var(--green-pale); }
-.ewallet-card input[type=radio] {
-  position: absolute; top: 8px; right: 8px;
-  accent-color: var(--green); width: 14px; height: 14px;
-}
-.ewallet-icon { font-size: 30px; margin-bottom: 6px; }
-.ewallet-name { font-size: 13px; font-weight: 600; color: var(--text); }
-.ewallet-no   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-.ewallet-detail {
-  background: var(--cream); border-radius: var(--r-sm);
-  padding: 14px; margin-bottom: 18px; display: none;
-}
-.ewallet-detail.show { display: block; }
-.qr-mock {
-  width: 120px; height: 120px; margin: 0 auto 10px;
-  background: var(--white); border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 70px;
-}
-.ewallet-num {
-  font-family: monospace; font-size: 1.1rem;
-  font-weight: 700; text-align: center; color: var(--text);
-  letter-spacing: .06em; margin-bottom: 4px;
-}
-.ewallet-name-label { text-align: center; font-size: 12px; color: var(--text-muted); }
-
-/* ── COD panel ────────────────────────────────────────────── */
-.cod-info {
-  background: var(--gem-pale); border: 1px solid rgba(233,168,37,.3);
-  border-radius: var(--r-md); padding: 18px 20px; margin-bottom: 20px;
-}
-.cod-info-title {
-  display: flex; align-items: center; gap: 8px;
-  font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 12px;
-}
-.cod-info-row {
-  display: flex; justify-content: space-between;
-  font-size: 13.5px; color: var(--text-muted); margin-bottom: 7px;
-}
-.cod-info-row strong { color: var(--text); }
-.cod-rules { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
-.cod-rule {
-  display: flex; align-items: flex-start; gap: 8px;
-  font-size: 13px; color: var(--text-mid);
-}
-.cod-rule i { color: var(--green); font-size: 15px; margin-top: 1px; flex-shrink: 0; }
-
-/* ── Simulate button area ─────────────────────────────────── */
-.simulate-area {
-  margin-top: 22px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-light);
-}
-.simulate-notice {
-  display: flex; align-items: flex-start; gap: 8px;
-  background: var(--gem-pale); border: 1px solid rgba(233,168,37,.3);
-  border-radius: var(--r-sm); padding: 11px 13px;
-  font-size: 12.5px; color: #7a5000; margin-bottom: 14px;
-  line-height: 1.55;
-}
-.btn-simulate {
-  width: 100%; padding: 15px;
-  background: var(--green); color: var(--white);
-  border: none; border-radius: var(--r-pill);
-  font-size: 15.5px; font-weight: 600; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 9px;
-  transition: background .2s, transform .15s;
-}
-.btn-simulate:hover { background: #225a3f; transform: translateY(-1px); }
-.btn-simulate:disabled { opacity: .55; pointer-events: none; }
-
-/* Countdown timer after simulate */
-.pay-countdown {
-  display: none; text-align: center; margin-top: 16px;
-}
-.pay-countdown.show { display: block; }
-.countdown-ring {
-  width: 72px; height: 72px; margin: 0 auto 10px;
-  position: relative;
-}
-.countdown-ring svg { transform: rotate(-90deg); }
-.countdown-ring circle {
-  fill: none; stroke: var(--border); stroke-width: 4;
-}
-.countdown-ring circle.progress {
-  stroke: var(--green); stroke-dasharray: 188;
-  stroke-dashoffset: 188;
-  transition: stroke-dashoffset 1s linear;
-  stroke-linecap: round;
-}
-.countdown-num {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-serif); font-size: 1.4rem; color: var(--green); font-weight: 600;
-}
-.countdown-label { font-size: 13px; color: var(--text-muted); }
-
-/* Success overlay */
-.pay-success {
-  display: none; text-align: center; padding: 24px 16px;
-}
-.pay-success.show { display: block; }
-.success-icon-wrap {
-  width: 72px; height: 72px; border-radius: 50%;
-  background: var(--green-pale); margin: 0 auto 14px;
-  display: flex; align-items: center; justify-content: center;
-  animation: popIn .5s cubic-bezier(.34,1.56,.64,1) both;
-}
-.success-icon-wrap i { font-size: 36px; color: var(--green); }
-.pay-success h3 { font-family: var(--font-serif); font-size: 1.3rem; margin-bottom: 6px; }
-.pay-success p  { font-size: 14px; color: var(--text-muted); margin-bottom: 18px; }
-@keyframes popIn {
-  from { transform: scale(0); opacity: 0; }
-  to   { transform: scale(1); opacity: 1; }
-}
-
-/* ── Right: Order summary ─────────────────────────────────── */
-.order-box {
-  background: var(--white); border: 1px solid var(--border);
-  border-radius: var(--r-lg); overflow: hidden;
-  position: sticky; top: calc(var(--nav-h) + 16px);
-}
-.order-box-hd {
-  padding: 16px 20px; border-bottom: 1px solid var(--border-light);
-  font-size: 15px; font-weight: 600; color: var(--text);
-  display: flex; align-items: center; gap: 8px;
-}
-.order-box-body { padding: 18px 20px; }
-
-/* Order items */
-.order-item {
-  display: flex; gap: 11px; margin-bottom: 13px; align-items: center;
-}
-.order-item-img {
-  width: 50px; height: 50px; flex-shrink: 0;
-  background: var(--cream-dark); border-radius: var(--r-sm);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 22px; position: relative;
-}
-.order-item-qty {
-  position: absolute; top: -6px; right: -6px;
-  width: 17px; height: 17px; border-radius: 50%;
-  background: var(--brown); color: var(--white);
-  font-size: 9px; font-weight: 700;
-  display: flex; align-items: center; justify-content: center;
-}
-.order-item-name  { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.35; }
-.order-item-store { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
-.order-item-price { font-size: 13.5px; font-weight: 600; color: var(--green); margin-left: auto; flex-shrink: 0; }
-
-.order-divider { height: 1px; background: var(--border-light); margin: 14px 0; }
-.order-row {
-  display: flex; justify-content: space-between;
-  font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;
-}
-.order-row.total {
-  font-size: 16px; font-weight: 700; color: var(--text);
-  padding-top: 12px; border-top: 2px solid var(--border);
-  margin-top: 6px; margin-bottom: 0;
-}
-
-/* Amount to pay highlight */
-.amount-box {
-  background: linear-gradient(135deg, var(--green) 0%, #1a4d37 100%);
-  border-radius: var(--r-md); padding: 16px 18px;
-  margin: 14px 0; text-align: center; color: var(--white);
-}
-.amount-label { font-size: 12px; color: rgba(255,255,255,.7); margin-bottom: 4px; }
-.amount-val {
-  font-family: var(--font-serif); font-size: 2rem;
-  font-weight: 600; color: var(--white);
-}
-.amount-note { font-size: 11.5px; color: rgba(255,255,255,.65); margin-top: 5px; }
-
-/* Shipping & address summary */
-.info-chip {
-  display: flex; align-items: flex-start; gap: 8px;
-  padding: 10px 12px; border-radius: var(--r-sm);
-  background: var(--cream); margin-bottom: 8px;
-  font-size: 13px; color: var(--text-mid);
-}
-.info-chip i { color: var(--green); font-size: 15px; flex-shrink: 0; margin-top: 1px; }
-
-/* Expire notice */
-.expire-notice {
-  display: flex; align-items: center; gap: 7px;
-  font-size: 12.5px; color: var(--red); margin-top: 14px;
-  padding: 9px 12px; background: #fde8e6; border-radius: var(--r-sm);
-}
-.expire-notice i { flex-shrink: 0; }
-#expire-timer { font-weight: 700; font-variant-numeric: tabular-nums; }
-
-/* ── Responsive ───────────────────────────────────────────── */
-@media (max-width: 820px) {
-  .pay-layout { grid-template-columns: 1fr; }
-  .order-box  { position: static; }
-}
-@media (max-width: 520px) {
-  .ewallet-grid { grid-template-columns: repeat(3,1fr); }
-  .step-line    { width: 28px; }
-}
-</style>
-{% endblock %}
-
-{% block content %}
-
-{% set demo_items = [
-  ('🧹','Cleaning Spray Anti-Bac 500ml','Toko Bersih Jakarta', 86.96, 2),
-  ('🌿','Plant Fertilizer Organik 1kg',  'Kebun Asri Bandung',  54.20, 1),
-  ('🔌','Power Strip 5-Slot Surge',       'SafePower ID',        65.55, 1),
-] %}
-{% set render_items = items if items else demo_items %}
-{% set subtotal   = transaksi.total_usd if transaksi else 293.67 %}
+{% set subtotal   = transaksi.total_usd if transaksi else 0 %}
 {% set ship_cost  = 0 if subtotal >= 150 else 8.0 %}
 {% set grand_total= subtotal + ship_cost %}
 {% set metode     = transaksi.metode_bayar if transaksi else 'Transfer Bank' %}
-{% set id_trx     = transaksi.id_transaksi if transaksi else 99 %}
+{% set id_trx     = transaksi.id_transaksi if transaksi else 0 %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+
+{% set subtotal   = transaksi.total_usd if transaksi else 0 %}
+{% set ship_cost  = 0 if subtotal >= 150 else 8.0 %}
+{% set grand_total= subtotal + ship_cost %}
+{% set metode     = transaksi.metode_bayar if transaksi else 'Transfer Bank' %}
+{% set id_trx     = transaksi.id_transaksi if transaksi else 0 %}
 
 <div class="pay-page">
 
@@ -460,7 +115,7 @@
               </div>
               <div class="transfer-step">
                 <div class="step-num-sm">3</div>
-                Klik tombol "Simulasikan Pembayaran" di bawah
+                Klik tombol "Konfirmasi Pembayaran" di bawah
               </div>
               <div class="transfer-step">
                 <div class="step-num-sm">4</div>
@@ -543,7 +198,7 @@
                   Nama Pemegang Kartu
                 </label>
                 <input type="text" style="padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:14px;width:100%;background:var(--cream);"
-                       placeholder="NAMA LENGKAP" readonly value="SIMULASI KARTU" />
+                       placeholder="NAMA LENGKAP" readonly value="PEMILIK KARTU" />
               </div>
               <div class="field-group" style="margin-bottom:0">
                 <label class="field-label" style="font-size:12.5px;font-weight:500;color:var(--text-muted);margin-bottom:5px;display:block">
@@ -576,16 +231,16 @@
           <div class="simulate-area">
             <div class="simulate-notice">
               <i class="ti ti-info-circle" style="font-size:16px;flex-shrink:0" aria-hidden="true"></i>
-              <span>Ini adalah <strong>simulasi pembayaran</strong> — tidak ada uang nyata yang berpindah. Klik tombol di bawah untuk mensimulasikan pembayaran berhasil.</span>
+              <span>Pastikan metode dan jumlah pembayaran sudah sesuai sebelum melakukan konfirmasi.</span>
             </div>
 
             <!-- Normal state -->
             <div id="sim-normal">
               <button class="btn-simulate" id="btn-simulate"
                       data-transaksi="{{ id_trx }}"
-                      aria-label="Simulasikan pembayaran berhasil">
+                      aria-label="Konfirmasi pembayaran">
                 <i class="ti ti-player-play" aria-hidden="true"></i>
-                Simulasikan Pembayaran — ${{ '%.2f'|format(grand_total) }}
+                Konfirmasi Pembayaran — ${{ '%.2f'|format(grand_total) }}
               </button>
             </div>
 
@@ -608,7 +263,7 @@
               </div>
               <h3>Pembayaran Berhasil! 🎉</h3>
               <p>Pesanan dikonfirmasi. Mengalihkan ke halaman status...</p>
-              <a href="/pesanan/{{ id_trx }}" class="btn btn-primary btn-lg" id="btn-to-status">
+              <a href="{{ url_for('status_pesanan', id=id_trx) }}" class="btn btn-primary btn-lg" id="btn-to-status">
                 <i class="ti ti-package" aria-hidden="true"></i>
                 Lihat Status Pesanan
               </a>
@@ -639,25 +294,16 @@
               </div>
               <div style="flex:1;min-width:0">
                 <div class="order-item-name">{{ item.nama_produk }}</div>
-                <div class="order-item-store">{{ item.get('nama_toko','UMKM Lokal') }}</div>
+                <div class="order-item-store">{{ item.nama_toko or 'UMKM Lokal' }}</div>
               </div>
               <div class="order-item-price">${{ '%.2f'|format(item.harga_usd * item.jumlah) }}</div>
             </div>
             {% endfor %}
           {% else %}
-            {% for emoji, name, store, price, qty in demo_items %}
             <div class="order-item">
-              <div class="order-item-img" aria-hidden="true">
-                {{ emoji }}
-                <div class="order-item-qty">{{ qty }}</div>
-              </div>
-              <div style="flex:1;min-width:0">
-                <div class="order-item-name">{{ name }}</div>
-                <div class="order-item-store">{{ store }}</div>
-              </div>
-              <div class="order-item-price">${{ '%.2f'|format(price * qty) }}</div>
+              <div class="order-item-img" aria-hidden="true">📦</div>
+              <div class="order-item-name">Rincian produk tidak tersedia</div>
             </div>
-            {% endfor %}
           {% endif %}
 
           <div class="order-divider"></div>
@@ -706,7 +352,7 @@
           {% else %}
           <div class="info-chip">
             <i class="ti ti-map-pin" aria-hidden="true"></i>
-            <div>Jl. Contoh No. 12, Jakarta</div>
+            <div>Alamat pengiriman pelanggan</div>
           </div>
           {% endif %}
 
@@ -793,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (expireEl) expireEl.textContent = `${m}:${s}`;
   }, 1000);
 
-  /* ── Simulate payment ────────────────────────────────────── */
+  /* ── Payment confirmation ────────────────────────────────── */
   const btnSim     = document.getElementById('btn-simulate');
   const simNormal  = document.getElementById('sim-normal');
   const simCount   = document.getElementById('pay-countdown');
@@ -837,11 +483,13 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ id_transaksi: TRX_ID, metode_bayar: payMethod }),
       });
       const data = await res.json();
-      // Show success regardless (it's a simulation)
-      showSuccess(data.redirect || `/pesanan/${TRX_ID}`);
+      showSuccess(data.redirect || `/pembeli/pesanan/${TRX_ID}`);
     } catch {
-      // Even offline, show success for demo
-      showSuccess(`/pesanan/${TRX_ID}`);
+      simCount.classList.remove('show');
+      simNormal.style.display = '';
+      btnSim.disabled = false;
+      btnSim.innerHTML = '<i class="ti ti-check"></i> Konfirmasi Pembayaran';
+      Toast.show('Pembayaran belum dapat dikonfirmasi. Silakan coba lagi.', 'error');
     }
   }
 
@@ -870,3 +518,4 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 {% endblock %}
+

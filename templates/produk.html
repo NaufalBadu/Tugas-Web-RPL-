@@ -1,0 +1,619 @@
+{% extends "base.html" %}
+
+{% block title %}{{ produk.nama_produk if produk else 'Cleaning Spray Premium' }}{% endblock %}
+{% block meta_desc %}Beli {{ produk.nama_produk if produk else 'Cleaning Spray Premium' }} dari toko UMKM terpercaya di rumahkita.id. Produk berkualitas dengan harga terbaik.{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+
+<!-- ── Lightbox overlay ─────────────────────────────────────── -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Tampilan gambar besar">
+  <button class="lightbox-close" id="lightbox-close" aria-label="Tutup"><i class="ti ti-x"></i></button>
+  <div style="font-size:180px; line-height:1;" id="lightbox-content">📦</div>
+</div>
+
+<!-- ── Breadcrumb + main detail ────────────────────────────── -->
+<div class="pdp-wrap">
+
+  <nav class="breadcrumb" aria-label="Navigasi halaman">
+    <a href="{{ url_for('index') }}">Beranda</a>
+    <span class="breadcrumb-sep" aria-hidden="true"><i class="ti ti-chevron-right"></i></span>
+    <a href="{{ url_for('cari', kategori=produk.kategori if produk else 'Cleaning Supplies') }}">
+      {{ produk.kategori if produk else 'Cleaning Supplies' }}
+    </a>
+    <span class="breadcrumb-sep" aria-hidden="true"><i class="ti ti-chevron-right"></i></span>
+    <a href="{{ url_for('cari', sub=produk.subkategori if produk else '') }}">
+      {{ produk.subkategori if produk else 'Cleaning Supplies' }}
+    </a>
+    <span class="breadcrumb-sep" aria-hidden="true"><i class="ti ti-chevron-right"></i></span>
+    <span>{{ produk.nama_produk if produk else 'Cleaning Spray Premium' }}</span>
+  </nav>
+
+  <div class="pdp-main">
+
+    <!-- ════ GALLERY ════ -->
+    <div class="pdp-gallery">
+      <div class="pdp-main-img" id="main-img-wrap">
+        {% if produk and produk.img_url %}
+          <img src="{{ produk.img_url }}" alt="{{ produk.nama_produk }}" id="main-img" />
+        {% else %}
+          <div class="pdp-main-emoji" id="main-emoji" aria-label="Foto produk">📦</div>
+        {% endif %}
+
+        <!-- Badges on image -->
+        <div class="pdp-img-badge">
+          {% if produk and produk.adalah_hidden_gem %}
+            <span class="badge badge-gem">✦ Hidden Gem</span>
+          {% else %}
+            <span class="badge badge-gem">✦ Hidden Gem</span>
+          {% endif %}
+          {% if produk and produk.diskon_diterapkan %}
+            <span class="badge badge-promo">Promo Aktif</span>
+          {% endif %}
+        </div>
+
+        <button class="pdp-zoom-btn" id="zoom-btn" aria-label="Perbesar gambar">
+          <i class="ti ti-zoom-in"></i>
+        </button>
+      </div>
+
+      <!-- Thumbnails -->
+      <div class="pdp-thumbs" role="list" aria-label="Gambar produk lainnya">
+        {% set thumb_emojis = ['📦','📦','📦','📦'] %}
+        {% for em in thumb_emojis %}
+        <div class="pdp-thumb {% if loop.first %}active{% endif %}"
+             data-emoji="{{ em }}" role="listitem"
+             aria-label="Gambar {{ loop.index }}">
+          {{ em }}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- ════ INFO PANEL ════ -->
+    <div class="pdp-info">
+
+      <!-- Badges -->
+      <div class="pdp-badges">
+        <span class="badge badge-gem">✦ Hidden Gem</span>
+        <span class="badge badge-promo">
+          <i class="ti ti-tag" style="font-size:10px"></i>
+          Discount on Selected Items
+        </span>
+      </div>
+
+      <!-- Name -->
+      <h1 class="pdp-name">
+        {{ produk.nama_produk if produk else 'Cleaning Spray Anti-Bacterial Premium' }}
+      </h1>
+
+      <!-- Store + rating -->
+      <div class="pdp-meta-row">
+        <a href="#" class="pdp-store-link">
+          <div class="pdp-store-avatar">TJ</div>
+          {{ produk.nama_toko if produk else 'Toko Bersih Jakarta' }}
+        </a>
+        <span style="color:var(--border-light)">|</span>
+        <div class="pdp-rating-row">
+          <div class="pdp-stars" aria-label="Rating 4.7 dari 5">
+            {% for i in range(5) %}
+              <i class="ti ti-star-filled pdp-star-fill" aria-hidden="true"></i>
+            {% endfor %}
+          </div>
+          <span class="pdp-rating-count">4.7</span>
+          <span class="pdp-sold">(128 ulasan · 302 terjual)</span>
+        </div>
+      </div>
+
+      <!-- Price -->
+      <div class="pdp-price-block">
+        <div class="pdp-price" id="pdp-price">
+          ${{ '%.2f'|format(produk.harga_usd) if produk else '86.96' }}
+        </div>
+        <div class="pdp-price-note">
+          <i class="ti ti-truck" style="font-size:14px"></i>
+          Estimasi pengiriman 2–4 hari kerja
+        </div>
+      </div>
+
+      <!-- Promo tag -->
+      <div class="pdp-promo-tag">
+        <i class="ti ti-rosette-discount"></i>
+        Hemat dengan promo pilihan — berlaku hari ini
+      </div>
+
+      <hr class="pdp-divider" />
+
+      <!-- Qty -->
+      <div class="pdp-qty-row">
+        <span class="pdp-qty-label">Jumlah</span>
+        <div class="qty-ctrl">
+          <button class="qty-btn" id="qty-minus" data-qty="minus" aria-label="Kurangi">−</button>
+          <input class="qty-num" id="qty-val" type="number"
+                 value="1" min="1" max="{{ produk.stok if produk else 50 }}"
+                 aria-label="Jumlah produk" readonly />
+          <button class="qty-btn" id="qty-plus" data-qty="plus" aria-label="Tambah">+</button>
+        </div>
+        <span class="pdp-stock-note" id="stock-note">
+          Stok: {{ produk.stok if produk else 47 }} tersedia
+        </span>
+      </div>
+
+      <!-- CTA -->
+      <div class="pdp-cta">
+        <button class="btn btn-cart" id="btn-add-cart"
+                data-add-cart="{{ produk.id_produk if produk else 1 }}"
+                aria-label="Tambah ke keranjang">
+          <i class="ti ti-shopping-bag" aria-hidden="true"></i>
+          Tambah ke Keranjang
+        </button>
+        <button class="btn btn-wish-full" id="btn-wishlist"
+                data-wish="{{ produk.id_produk if produk else 1 }}"
+                aria-label="Tambah ke wishlist">
+          <i class="ti ti-heart" aria-hidden="true"></i>
+          Simpan ke Wishlist
+        </button>
+      </div>
+
+      <!-- Guarantees -->
+      <div class="pdp-guarantee">
+        <div class="guarantee-item">
+          <i class="ti ti-shield-check" aria-hidden="true"></i>
+          <span>Produk original & terverifikasi</span>
+        </div>
+        <div class="guarantee-item">
+          <i class="ti ti-rotate" aria-hidden="true"></i>
+          <span>Retur mudah 7 hari</span>
+        </div>
+        <div class="guarantee-item">
+          <i class="ti ti-truck" aria-hidden="true"></i>
+          <span>Pengiriman ke seluruh Indonesia</span>
+        </div>
+        <div class="guarantee-item">
+          <i class="ti ti-headset" aria-hidden="true"></i>
+          <span>CS siap bantu 09.00–21.00</span>
+        </div>
+      </div>
+
+      <!-- Accordion -->
+      <div class="pdp-accordion">
+
+        <!-- Deskripsi -->
+        <div class="accordion-item open">
+          <button class="accordion-btn" aria-expanded="true">
+            Deskripsi Produk
+            <i class="ti ti-chevron-down chevron" aria-hidden="true"></i>
+          </button>
+          <div class="accordion-body open">
+            <div class="accordion-inner">
+              <p>
+                {{ produk.deskripsi if produk and produk.deskripsi else
+                'Cleaning Spray Premium dari formulasi anti-bacterial yang ampuh membersihkan noda membandel di berbagai permukaan — dapur, kamar mandi, dan area umum. Aman untuk keluarga, tidak meninggalkan residu berbahaya.' }}
+              </p>
+              <ul style="margin-top:10px; padding-left:18px; display:flex; flex-direction:column; gap:5px;">
+                <li>Formula anti-bacterial & bebas amonia</li>
+                <li>Efektif untuk berbagai permukaan keras</li>
+                <li>Aroma segar lavender/lemon</li>
+                <li>Ramah lingkungan, biodegradable</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Spesifikasi -->
+        <div class="accordion-item">
+          <button class="accordion-btn" aria-expanded="false">
+            Spesifikasi
+            <i class="ti ti-chevron-down chevron" aria-hidden="true"></i>
+          </button>
+          <div class="accordion-body">
+            <div class="accordion-inner">
+              <table class="spec-table">
+                <tr><td>Kategori</td><td>{{ produk.kategori if produk else 'Cleaning Supplies' }}</td></tr>
+                <tr><td>Subkategori</td><td>{{ produk.subkategori if produk else 'Cleaning Supplies' }}</td></tr>
+                <tr><td>Harga</td><td>${{ '%.2f'|format(produk.harga_usd) if produk else '86.96' }} USD</td></tr>
+                <tr><td>Stok</td><td>{{ produk.stok if produk else 47 }} unit</td></tr>
+                <tr><td>Toko</td><td>{{ produk.nama_toko if produk else 'Toko Bersih Jakarta' }}</td></tr>
+                <tr><td>Kota</td><td>{{ produk.kota if produk else 'Jakarta' }}</td></tr>
+                <tr><td>Jenis Toko</td><td>{{ produk.jenis_toko if produk else 'Supermarket' }}</td></tr>
+                <tr><td>Status</td><td>{% if produk and produk.adalah_hidden_gem %}✦ Hidden Gem{% else %}✦ Hidden Gem{% endif %}</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ulasan -->
+        <div class="accordion-item">
+          <button class="accordion-btn" aria-expanded="false">
+            Ulasan Pembeli (128)
+            <i class="ti ti-chevron-down chevron" aria-hidden="true"></i>
+          </button>
+          <div class="accordion-body">
+            <div class="accordion-inner">
+              <div class="review-summary">
+                <div>
+                  <div class="review-big-num">4.7</div>
+                  <div class="review-stars-big">
+                    {% for i in range(5) %}<i class="ti ti-star-filled" aria-hidden="true"></i>{% endfor %}
+                  </div>
+                  <div class="review-total-label">dari 128 ulasan</div>
+                </div>
+                <div class="review-bars">
+                  {% for star, pct in [(5,72),(4,18),(3,6),(2,2),(1,2)] %}
+                  <div class="review-bar-row">
+                    <span>{{ star }}★</span>
+                    <div class="review-bar-track"><div class="review-bar-fill" style="width:{{ pct }}%"></div></div>
+                    <span class="review-bar-pct">{{ pct }}%</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="reviews-list">
+                {% for name, rating, date, text in [
+                  ('Budi S.', 5, '12 Mei 2025', 'Produk luar biasa! Noda lemak di dapur langsung hilang. Aroma lavendernya enak banget, tidak menyengat.'),
+                  ('Rina W.', 5, '28 Apr 2025', 'Sudah pakai 3 bulan, konsisten bagus. Hidden gem yang beneran layak! Harga terjangkau buat kualitas segini.'),
+                  ('Dimas P.', 4, '15 Apr 2025', 'Efektif untuk membersihkan wastafel dan keramik. Pengiriman cepat dari tokonya. Recommended!'),
+                ] %}
+                <div class="review-card">
+                  <div class="review-top">
+                    <div>
+                      <div class="reviewer-name">{{ name }}</div>
+                      <div class="reviewer-date">{{ date }}</div>
+                    </div>
+                    <div class="review-stars">
+                      {% for i in range(rating) %}<i class="ti ti-star-filled" aria-hidden="true"></i>{% endfor %}
+                      {% for i in range(5 - rating) %}<i class="ti ti-star" style="color:var(--border)" aria-hidden="true"></i>{% endfor %}
+                    </div>
+                  </div>
+                  <p class="review-text">{{ text }}</p>
+                  <div class="review-helpful">
+                    Apakah ulasan ini membantu?
+                    <button><i class="ti ti-thumb-up" style="font-size:11px"></i> Ya</button>
+                    <button>Tidak</button>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /accordion -->
+    </div><!-- /pdp-info -->
+  </div><!-- /pdp-main -->
+</div><!-- /pdp-wrap -->
+
+<!-- ════════════════════════════════════════════════════════════
+     SECTION 1 — COMPLETE THE LOOK
+     Full-width, naturally below the detail
+════════════════════════════════════════════════════════════ -->
+<section class="ctl-section" aria-labelledby="ctl-heading">
+  <div class="section-title" id="ctl-heading">
+    <i class="ti ti-layout-grid-add" style="color:var(--green)" aria-hidden="true"></i>
+    Lengkapi Ruanganmu
+  </div>
+  <p class="section-sub">Produk yang sering dibeli bersamaan dengan ini</p>
+  <div class="ctl-scroll" role="list" aria-label="Produk pelengkap">
+    {% for emoji, name, store, price, cat in [
+      ('📦','Tempat Sampah Pedal 20L','Rumah Indah Solo','$66.33','Waste Management'),
+      ('📦','Sponge Anti-Kuman 3pcs','Bersih Jaya','$73.64','Cleaning Supplies'),
+      ('📦','Air Freshener Lavender','Wangi Indonesia','$45.80','Home Fragrance'),
+      ('📦','Cairan Pel Lantai 1L','Bersih Kilap','$38.50','Cleaning Supplies'),
+      ('📦','Sikat WC Premium','Clean Pro','$22.00','Cleaning Tools'),
+      ('📦','Keranjang Cucian Lipat','Home Style','$55.20','Household Items'),
+    ] %}
+    <div class="ctl-card" role="listitem" data-href="/produk/{{ loop.cycle(1, 2, 3, 4, 5, 6, 7, 8) }}">
+      <div class="ctl-card-img" aria-hidden="true">📦</div>
+      <div class="ctl-card-body">
+        <div class="ctl-card-name">{{ name }}</div>
+        <div class="ctl-card-store">{{ store }}</div>
+        <div class="ctl-card-price">{{ price }}</div>
+        <button class="ctl-add-btn" data-add-cart="{{ loop.cycle(1, 2, 3, 4, 5, 6, 7, 8) }}" aria-label="Tambah {{ name }} ke keranjang">
+          + Keranjang
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════
+     SECTION 2 — YOU MAY ALSO LIKE
+     Wide product grid, keep scrolling
+════════════════════════════════════════════════════════════ -->
+<section class="ymal-section" aria-labelledby="ymal-heading">
+  <div style="max-width:1200px; margin:0 auto;">
+    <div style="display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:6px; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 class="section-title" id="ymal-heading">
+          <i class="ti ti-sparkles" style="color:var(--gem)" aria-hidden="true"></i>
+          Produk Lain yang Mungkin Kamu Suka
+        </h2>
+        <p class="section-sub">Rekomendasi berdasarkan produk yang kamu lihat</p>
+      </div>
+      <a href="{{ url_for('cari') }}" style="font-size:13.5px; font-weight:500; color:var(--green); display:flex; align-items:center; gap:4px; white-space:nowrap; transition: gap .2s;"
+         onmouseover="this.style.gap='7px'" onmouseout="this.style.gap='4px'">
+        Lihat semua <i class="ti ti-arrow-right" aria-hidden="true"></i>
+      </a>
+    </div>
+
+    <div class="ymal-grid" role="list" aria-label="Rekomendasi produk lain">
+      {% set ymal_data = rekomendasi if rekomendasi else [] %}
+      {% set fallback_ymal = [
+        ('📦','Plant Fertilizer Organik','Kebun Asri Bandung','Gardening Supplies','$54.20','4.8','211',True),
+        ('📦','Extension Cord 5m Safety','ElekTrend Surabaya','Electrical Supplies','$98.11','4.5','94',False),
+        ('📦','Paper Towel Jumbo Roll','Kertas Nusantara','Paper Products','$46.49','4.5','31',False),
+        ('📦','Air Freshener Diffuser','Wangi Indonesia','Home Fragrance','$45.80','4.9','302',False),
+        ('📦','Power Strip 5-Slot','SafePower ID','Electrical Supplies','$65.55','4.4','73',True),
+        ('📦','Garden Hose 15m','Kebun Raya Store','Garden Tools','$89.99','4.6','12',False),
+        ('📦','Pot Tanah Liat Ukir','Gerabah Jaya','Gardening Supplies','$77.00','5.0','3',True),
+        ('📦','Laundry Detergent Eco','Green Clean','Cleaning Supplies','$52.80','4.4','44',False),
+        ('📦','Vacuum Cleaner Mini','TechHome ID','Home Appliances','$11.61','4.2','7',False),
+        ('📦','Dish Soap Lemon 1L','Bersih Kilap','Cleaning Supplies','$63.13','4.7','18',True),
+      ] %}
+
+      {% if ymal_data %}
+        {% for p in ymal_data %}
+        <article class="yc {% if p.adalah_hidden_gem %}is-gem{% endif %}"
+                 role="listitem" data-href="{{ url_for('produk_detail', id=p.id_produk) }}">
+          <div class="yc-img">
+            <div style="font-size:60px" aria-hidden="true">📦</div>
+            <div class="yc-badges">
+              {% if p.adalah_hidden_gem %}<span class="badge badge-gem">✦ Gem</span>{% endif %}
+            </div>
+            <button class="yc-wish" data-wish="{{ p.id_produk }}" aria-label="Wishlist">
+              <i class="ti ti-heart" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="yc-body">
+            <div class="yc-store">{{ p.nama_toko }}</div>
+            <div class="yc-name">{{ p.nama_produk }}</div>
+            <div class="yc-sub">{{ p.subkategori }}</div>
+            <div class="yc-bottom">
+              <div>
+                <div class="yc-price">${{ '%.2f'|format(p.harga_usd) }}</div>
+                <div class="yc-rating"><i class="ti ti-star-filled" aria-hidden="true"></i> {{ '%.1f'|format(p.rata_ulasan or 4.5) }}</div>
+              </div>
+              <button class="yc-add" data-add-cart="{{ p.id_produk }}" aria-label="Tambah ke keranjang">
+                <i class="ti ti-plus" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      {% else %}
+        {% for emoji,name,store,sub,price,rating,sold,gem in fallback_ymal %}
+        <article class="yc {% if gem %}is-gem{% endif %}"
+                 role="listitem" data-href="/produk/{{ loop.cycle(1, 2, 3, 4, 5, 6, 7, 8) }}">
+          <div class="yc-img">
+            <div style="font-size:60px" aria-hidden="true">📦</div>
+            <div class="yc-badges">
+              {% if gem %}<span class="badge badge-gem">✦ Gem</span>{% endif %}
+            </div>
+            <button class="yc-wish" data-wish="{{ loop.cycle(1, 2, 3, 4, 5, 6, 7, 8) }}" aria-label="Wishlist">
+              <i class="ti ti-heart" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="yc-body">
+            <div class="yc-store">{{ store }}</div>
+            <div class="yc-name">{{ name }}</div>
+            <div class="yc-sub">{{ sub }}</div>
+            <div class="yc-bottom">
+              <div>
+                <div class="yc-price">{{ price }}</div>
+                <div class="yc-rating"><i class="ti ti-star-filled" aria-hidden="true"></i> {{ rating }}</div>
+              </div>
+              <button class="yc-add" data-add-cart="{{ loop.cycle(1, 2, 3, 4, 5, 6, 7, 8) }}" aria-label="Tambah ke keranjang">
+                <i class="ti ti-plus" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      {% endif %}
+    </div>
+
+    <!-- Back to top + see all -->
+    <div style="display:flex; justify-content:center; gap:12px; margin-top:40px; flex-wrap:wrap;">
+      <a href="{{ url_for('cari') }}" class="btn btn-outline btn-lg">
+        <i class="ti ti-grid-3x3" aria-hidden="true"></i> Lihat Semua Produk
+      </a>
+      <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="btn btn-ghost btn-lg">
+        <i class="ti ti-arrow-up" aria-hidden="true"></i> Kembali ke atas
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════
+     MOBILE STICKY BAR
+════════════════════════════════════════════════════════════ -->
+<div class="pdp-mobile-bar" id="mobile-bar" aria-label="Aksi pembelian">
+  <div class="pdp-mobile-price">
+    ${{ '%.2f'|format(produk.harga_usd) if produk else '86.96' }}
+    <small>per unit</small>
+  </div>
+  <div class="pdp-mobile-actions">
+    <button class="btn btn-wish-full btn-sm" data-wish="{{ produk.id_produk if produk else 1 }}" aria-label="Wishlist">
+      <i class="ti ti-heart" aria-hidden="true"></i>
+    </button>
+    <button class="btn btn-cart btn-sm" data-add-cart="{{ produk.id_produk if produk else 1 }}" aria-label="Tambah ke keranjang">
+      <i class="ti ti-shopping-bag" aria-hidden="true"></i> Tambah
+    </button>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  /* ── Thumbnail switching ─────────────────────────────────── */
+  const mainEmoji = document.getElementById('main-emoji');
+  document.querySelectorAll('.pdp-thumb').forEach(thumb => {
+    thumb.addEventListener('click', () => {
+      document.querySelectorAll('.pdp-thumb').forEach(t => t.classList.remove('active'));
+      thumb.classList.add('active');
+      if (mainEmoji && thumb.dataset.emoji) {
+        mainEmoji.textContent = thumb.dataset.emoji;
+        mainEmoji.style.transform = 'scale(.85)';
+        setTimeout(() => mainEmoji.style.transition = 'transform .25s', 0);
+        requestAnimationFrame(() => mainEmoji.style.transform = 'scale(1)');
+      }
+    });
+  });
+
+  /* ── Lightbox ────────────────────────────────────────────── */
+  const lightbox = document.getElementById('lightbox');
+  const lbContent = document.getElementById('lightbox-content');
+  const lbClose   = document.getElementById('lightbox-close');
+
+  document.getElementById('zoom-btn')?.addEventListener('click', () => {
+    if (mainEmoji) lbContent.textContent = mainEmoji.textContent;
+    lightbox.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  });
+  const closeLightbox = () => {
+    lightbox.classList.remove('open');
+    document.body.style.overflow = '';
+  };
+  lbClose?.addEventListener('click', closeLightbox);
+  lightbox?.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+  /* ── Quantity control ────────────────────────────────────── */
+  const qtyVal   = document.getElementById('qty-val');
+  const qtyMinus = document.getElementById('qty-minus');
+  const qtyPlus  = document.getElementById('qty-plus');
+  const stockNote = document.getElementById('stock-note');
+  const maxStock  = parseInt(qtyVal?.max || '99');
+
+  function updateQty(val) {
+    if (!qtyVal) return;
+    const n = Math.min(Math.max(1, val), maxStock);
+    qtyVal.value = n;
+    qtyMinus.disabled = n <= 1;
+    qtyPlus.disabled  = n >= maxStock;
+    if (n >= maxStock) {
+      stockNote.textContent = '⚠ Stok hampir habis';
+      stockNote.classList.add('low');
+    } else {
+      stockNote.textContent = `Stok: ${maxStock} tersedia`;
+      stockNote.classList.remove('low');
+    }
+  }
+  qtyMinus?.addEventListener('click', () => updateQty(+qtyVal.value - 1));
+  qtyPlus?.addEventListener('click',  () => updateQty(+qtyVal.value + 1));
+  updateQty(1);
+
+  /* ── Add to cart (with qty) ──────────────────────────────── */
+  document.getElementById('btn-add-cart')?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const id  = {{ produk.id_produk if produk else 1 }};
+    const qty = parseInt(qtyVal?.value || '1');
+    await Cart.add(id, qty);
+  });
+
+  /* ── Wishlist toggle on main btn ─────────────────────────── */
+  const wishBtn = document.getElementById('btn-wishlist');
+  if (wishBtn) {
+    const id = wishBtn.dataset.wish;
+    if (Wishlist.has(id)) {
+      wishBtn.classList.add('active');
+      wishBtn.querySelector('i').className = 'ti ti-heart-filled';
+    }
+    wishBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      Wishlist.toggle(id, wishBtn);
+      const icon = wishBtn.querySelector('i');
+      icon.className = Wishlist.has(id)
+        ? 'ti ti-heart-filled'
+        : 'ti ti-heart';
+    });
+  }
+
+  /* ── Accordion ───────────────────────────────────────────── */
+  document.querySelectorAll('.accordion-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = btn.closest('.accordion-item');
+      const body = item.querySelector('.accordion-body');
+      const isOpen = item.classList.contains('open');
+
+      // Close all
+      document.querySelectorAll('.accordion-item').forEach(i => {
+        i.classList.remove('open');
+        i.querySelector('.accordion-body').classList.remove('open');
+        i.querySelector('.accordion-btn').setAttribute('aria-expanded','false');
+      });
+
+      // Open clicked (toggle)
+      if (!isOpen) {
+        item.classList.add('open');
+        body.classList.add('open');
+        btn.setAttribute('aria-expanded','true');
+      }
+    });
+  });
+
+  /* ── Complete The Look card navigation ───────────────────── */
+  document.querySelectorAll('.ctl-card[data-href]').forEach(card => {
+    card.addEventListener('click', e => {
+      if (e.target.closest('button')) return;
+      window.location.href = card.dataset.href;
+    });
+  });
+
+  /* ── YMAL card navigation ────────────────────────────────── */
+  document.querySelectorAll('.yc[data-href]').forEach(card => {
+    card.addEventListener('click', e => {
+      if (e.target.closest('button')) return;
+      window.location.href = card.dataset.href;
+    });
+  });
+
+  /* ── Mobile bar: hide when CTA visible, show when scrolled ─ */
+  const mobileBar = document.getElementById('mobile-bar');
+  const cta = document.getElementById('btn-add-cart');
+  if (mobileBar && cta) {
+    const obs = new IntersectionObserver(([entry]) => {
+      mobileBar.style.transform = entry.isIntersecting ? 'translateY(100%)' : 'translateY(0)';
+      mobileBar.style.transition = 'transform .3s ease';
+    }, { threshold: 0.5 });
+    obs.observe(cta);
+  }
+
+  /* ── YMAL stagger animation ──────────────────────────────── */
+  const ymalCards = document.querySelectorAll('.yc');
+  const ymalObs = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry, idx) => {
+      if (entry.isIntersecting) {
+        setTimeout(() => {
+          entry.target.style.opacity = '1';
+          entry.target.style.transform = 'translateY(0)';
+        }, idx * 55);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08 });
+
+  ymalCards.forEach(card => {
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(22px)';
+    card.style.transition = 'opacity .42s ease, transform .42s ease';
+    ymalObs.observe(card);
+  });
+
+  /* ── Review helpful buttons ──────────────────────────────── */
+  document.querySelectorAll('.review-helpful button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      Toast.show('Terima kasih atas penilaianmu!', 'success');
+    });
+  });
+
+});
+</script>
+{% endblock %}

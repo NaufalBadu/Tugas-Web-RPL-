@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% block title %}Tambah Produk{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="tp-page" data-dashboard-url="{{ url_for('pedagang_dashboard') }}">
+
+  <!-- Breadcrumb -->
+  <nav class="breadcrumb" aria-label="Navigasi halaman">
+    <a href="{{ url_for('index') }}">Beranda</a>
+    <span class="breadcrumb-sep" aria-hidden="true"><i class="ti ti-chevron-right"></i></span>
+    <a href="{{ url_for('pedagang_dashboard') }}">Dashboard</a>
+    <span class="breadcrumb-sep" aria-hidden="true"><i class="ti ti-chevron-right"></i></span>
+    <span>Tambah Produk</span>
+  </nav>
+
+  <!-- Header -->
+  <div class="tp-hd">
+    <h1>Tambah Produk Baru</h1>
+    <p>Isi informasi produkmu dengan lengkap agar mudah ditemukan pembeli</p>
+  </div>
+
+  <!-- Step indicator -->
+  <nav class="tp-steps" aria-label="Langkah pengisian">
+    {% for label, active in [('Info Produk',True),('Harga & Stok',False),('Pengiriman',False),('Review',False)] %}
+    <div class="tp-step">
+      <div class="tp-step-circle {% if active %}active{% endif %}">{{ loop.index }}</div>
+      <span class="tp-step-label {% if active %}active{% endif %}">{{ label }}</span>
+    </div>
+    {% if not loop.last %}
+    <div class="tp-step-line"></div>
+    {% endif %}
+    {% endfor %}
+  </nav>
+
+  <!-- Two-column layout: form + preview -->
+  <div class="tp-layout">
+
+    <!-- ════ FORM ════ -->
+    <div>
+      <form method="POST" action="/pedagang/produk/tambah"
+            id="form-tambah" novalidate enctype="multipart/form-data">
+
+        <!-- 1. Info Produk -->
+        <div class="form-card">
+          <div class="form-card-hd">
+            <div class="step-num">1</div>
+            <i class="ti ti-package" aria-hidden="true"></i>
+            Informasi Produk
+          </div>
+          <div class="form-card-body">
+
+            <!-- Nama produk -->
+            <div class="field-group">
+              <label class="field-label" for="nama_produk">
+                Nama Produk <span class="required">*</span>
+                <i class="ti ti-help-circle hint-icon"
+                   title="Gunakan nama yang jelas, spesifik, dan mudah dicari"
+                   aria-label="Tips nama produk" aria-hidden="true"></i>
+              </label>
+              <input class="field-input" type="text" id="nama_produk" name="nama_produk"
+                     placeholder="Contoh: Cleaning Spray Anti-Bacterial Premium 500ml"
+                     maxlength="120" required
+                     oninput="updatePreview(); countChar(this,'cnt-nama',120)"
+                     aria-describedby="cnt-nama err-nama" />
+              <div id="cnt-nama" class="field-counter">0 / 120</div>
+              <span class="field-error" id="err-nama">Nama produk wajib diisi</span>
+            </div>
+
+            <!-- Kategori + Subkategori -->
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-label" for="id_kategori">
+                  Kategori <span class="required">*</span>
+                </label>
+                <select class="field-select" id="id_kategori" name="id_kategori" required
+                        onchange="loadSub(this.value); updatePreview()"
+                        aria-describedby="err-kat">
+                  <option value="">Pilih kategori...</option>
+                  {% for id, nama in [
+                    (1,'Cleaning Supplies'),
+                    (2,'Household Items'),
+                    (3,'Garden & Outdoor'),
+                    (4,'Condiments'),
+                  ] %}
+                  <option value="{{ id }}">{{ nama }}</option>
+                  {% endfor %}
+                </select>
+                <span class="field-error" id="err-kat">Kategori wajib dipilih</span>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="id_subkategori">
+                  Subkategori <span class="required">*</span>
+                </label>
+                <select class="field-select" id="id_subkategori" name="id_subkategori" required
+                        onchange="updatePreview()" aria-describedby="err-sub">
+                  <option value="">Pilih kategori dulu...</option>
+                </select>
+                <span class="field-error" id="err-sub">Subkategori wajib dipilih</span>
+              </div>
+            </div>
+
+            <!-- Deskripsi -->
+            <div class="field-group" style="margin-bottom:0">
+              <label class="field-label" for="deskripsi">Deskripsi Produk</label>
+              <textarea class="field-textarea" id="deskripsi" name="deskripsi"
+                        placeholder="Jelaskan keunggulan, bahan, ukuran, dan cara pakai produkmu..."
+                        maxlength="1000"
+                        oninput="countChar(this,'cnt-desk',1000)"
+                        rows="4"></textarea>
+              <div id="cnt-desk" class="field-counter">0 / 1000</div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 2. Foto Produk -->
+        <div class="form-card">
+          <div class="form-card-hd">
+            <div class="step-num">2</div>
+            <i class="ti ti-photo" aria-hidden="true"></i>
+            Foto Produk
+          </div>
+          <div class="form-card-body">
+            <div class="upload-area" id="upload-area"
+                 ondragover="handleDrag(event,true)" ondragleave="handleDrag(event,false)"
+                 ondrop="handleDrop(event)" role="button" tabindex="0"
+                 aria-label="Area upload foto produk">
+              <input type="file" name="foto" id="foto-input"
+                     accept="image/*" multiple aria-hidden="true"
+                     onchange="previewImages(this)" />
+              <div class="upload-icon" aria-hidden="true">🖼️</div>
+              <div class="upload-title">Seret foto ke sini atau klik untuk pilih</div>
+              <div class="upload-sub">JPG, PNG, WEBP · Maks. 5MB per foto · Maks. 5 foto</div>
+              <span class="upload-btn">
+                <i class="ti ti-upload" aria-hidden="true"></i> Pilih Foto
+              </span>
+            </div>
+            <div class="preview-grid" id="preview-grid" aria-label="Foto yang dipilih"></div>
+          </div>
+        </div>
+
+        <!-- 3. Harga & Stok -->
+        <div class="form-card">
+          <div class="form-card-hd">
+            <div class="step-num">3</div>
+            <i class="ti ti-currency-dollar" aria-hidden="true"></i>
+            Harga & Stok
+          </div>
+          <div class="form-card-body">
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-label" for="harga_usd">
+                  Harga (USD) <span class="required">*</span>
+                </label>
+                <div class="field-prefix-wrap">
+                  <span class="field-prefix">$</span>
+                  <input class="field-input" type="number" id="harga_usd" name="harga_usd"
+                         placeholder="0.00" min="0.01" step="0.01" required
+                         oninput="updatePreview()" aria-describedby="err-harga" />
+                </div>
+                <span class="field-hint">Harga dalam USD sesuai dataset</span>
+                <span class="field-error" id="err-harga">Harga wajib diisi</span>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="stok">
+                  Stok <span class="required">*</span>
+                </label>
+                <input class="field-input" type="number" id="stok" name="stok"
+                       placeholder="0" min="0" required
+                       oninput="updateStockPreview(this.value)"
+                       aria-describedby="err-stok" />
+                <span class="field-hint">Jumlah unit yang tersedia</span>
+                <span class="field-error" id="err-stok">Stok wajib diisi</span>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" for="diskon">Diskon</label>
+                <select class="field-select" id="diskon" name="diskon_diterapkan">
+                  <option value="0">Tidak Ada</option>
+                  <option value="1">Diskon Aktif</option>
+                </select>
+              </div>
+              <div class="field-group" style="margin-bottom:0">
+                <label class="field-label" for="promosi">Jenis Promosi</label>
+                <select class="field-select" id="promosi" name="promosi">
+                  <option value="Tidak Ada">Tidak Ada</option>
+                  <option value="Discount on Selected Items">Discount on Selected Items</option>
+                  <option value="BOGO (Buy One Get One)">BOGO (Buy One Get One)</option>
+                  <option value="Bundle Deal">Bundle Deal</option>
+                </select>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- 4. Info Toko -->
+        <div class="form-card">
+          <div class="form-card-hd">
+            <div class="step-num">4</div>
+            <i class="ti ti-store" aria-hidden="true"></i>
+            Info Toko & Pengiriman
+          </div>
+          <div class="form-card-body">
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-label" for="kota_asal">Kota Asal</label>
+                <select class="field-select" id="kota_asal" name="kota">
+                  {% for k in ['Jakarta','Surabaya','Bandung','Medan','Semarang',
+                               'Makassar','Yogyakarta','Solo','Denpasar','Lainnya'] %}
+                  <option value="{{ k }}" {% if current_user and current_user.kota == k %}selected{% endif %}>
+                    {{ k }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="jenis_toko">Jenis Toko</label>
+                <select class="field-select" id="jenis_toko" name="jenis_toko">
+                  <option value="Online Store">Online Store</option>
+                  <option value="Specialty Store">Specialty Store</option>
+                  <option value="Supermarket">Supermarket</option>
+                  <option value="Warehouse Club">Warehouse Club</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Metode pengiriman -->
+            <div class="field-group" style="margin-bottom:0">
+              <label class="field-label">Metode Pengiriman</label>
+              <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px">
+                {% for val, label, desc in [
+                  ('reguler','Reguler','Estimasi 3–5 hari kerja'),
+                  ('express','Express','Estimasi 1–2 hari kerja'),
+                  ('same_day','Same Day','Hanya kota tertentu'),
+                ] %}
+                <label class="ship-option {% if loop.first %}checked{% endif %}"
+                       id="ship-{{ val }}" onclick="selectShip('{{ val }}', this)">
+                  <input type="checkbox" name="pengiriman" value="{{ val }}"
+                         {% if loop.first %}checked{% endif %} />
+                  <div class="ship-option-info">
+                    <div class="ship-option-name">{{ label }}</div>
+                    <div class="ship-option-desc">{{ desc }}</div>
+                  </div>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Submit area -->
+        <div class="tp-submit-area">
+          <button type="submit" class="btn-save" id="btn-save">
+            <i class="ti ti-check" aria-hidden="true"></i>
+            Publikasikan Produk
+          </button>
+          <button type="button" class="btn-draft" onclick="saveDraft()">
+            <i class="ti ti-device-floppy" aria-hidden="true"></i>
+            Simpan Draft
+          </button>
+          <button type="button" class="btn-cancel"
+                  onclick="window.location.href='{{ url_for('pedagang_dashboard') }}'">
+            Batal
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- ════ PREVIEW ════ -->
+    <aside>
+
+      <!-- Live preview card -->
+      <div class="preview-card" aria-label="Preview tampilan produk">
+        <div class="preview-card-hd">
+          <i class="ti ti-eye" aria-hidden="true"></i>
+          Preview Produk
+        </div>
+        <div class="preview-card-img" id="prev-img" aria-hidden="true">📦</div>
+        <div class="preview-card-body">
+          <div class="preview-card-badges" id="prev-badges">
+            <span class="badge badge-new">Baru</span>
+          </div>
+          <div class="preview-card-name" id="prev-name">Nama produk...</div>
+          <div class="preview-card-sub"  id="prev-sub">Kategori · Subkategori</div>
+          <div class="preview-card-price" id="prev-price">$0.00</div>
+          <div class="preview-card-stock" id="prev-stock">
+            <i class="ti ti-package" aria-hidden="true"></i> Stok: —
+          </div>
+          <div style="margin-top:12px">
+            <div style="width:100%;height:38px;border-radius:var(--r-pill);background:var(--green);display:flex;align-items:center;justify-content:center;color:var(--white);font-size:13.5px;font-weight:500;gap:7px">
+              <i class="ti ti-shopping-bag" aria-hidden="true"></i> Tambah ke Keranjang
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="tips-card">
+        <div class="tips-card-hd">
+          <i class="ti ti-diamond" aria-hidden="true"></i>
+          Tips Jadi Hidden Gem
+        </div>
+        <div class="tip-item">
+          <i class="ti ti-circle-check" aria-hidden="true"></i>
+          Nama produk spesifik dan detail meningkatkan skor rekomendasi
+        </div>
+        <div class="tip-item">
+          <i class="ti ti-circle-check" aria-hidden="true"></i>
+          Pilih subkategori yang tepat agar sistem ML bisa cocokkan dengan produk serupa
+        </div>
+        <div class="tip-item">
+          <i class="ti ti-circle-check" aria-hidden="true"></i>
+          Harga kompetitif + stok tersedia = peluang masuk Hidden Gem lebih besar
+        </div>
+        <div class="tip-item">
+          <i class="ti ti-circle-check" aria-hidden="true"></i>
+          Produk dengan deskripsi lengkap mendapat visibilitas lebih tinggi
+        </div>
+      </div>
+
+    </aside>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}{% endblock %}

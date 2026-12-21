@@ -59,34 +59,7 @@
     <a href="{{ url_for('auth.daftar') }}">Daftar sekarang</a>
   </div>
 
-  <!-- Demo accounts info -->
-  <div style="margin-top:20px;padding:12px;background:var(--cream);border-radius:var(--r-sm);font-size:12px;color:var(--text-muted);">
-    <div style="font-weight:600;margin-bottom:5px;color:var(--text);">🧪 Demo akun:</div>
-    <div>Pembeli: <code>pembeli@demo.id</code> / <code>demo1234</code></div>
-    <div>Pedagang: <code>toko@demo.id</code> / <code>demo1234</code></div>
-    <div>Admin: <code>admin@rumahkita.id</code> / <code>admin1234</code></div>
-  </div>
 </div>
 {% endblock %}
 
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-  // Toggle password visibility
-  const input  = document.getElementById('kata_sandi');
-  const icon   = document.getElementById('pw-icon');
-  document.getElementById('toggle-pw')?.addEventListener('click', () => {
-    const show = input.type === 'password';
-    input.type = show ? 'text' : 'password';
-    icon.className = show ? 'ti ti-eye-off' : 'ti ti-eye';
-  });
-
-  // Submit loading state
-  document.getElementById('login-form')?.addEventListener('submit', function() {
-    const btn = document.getElementById('btn-login');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Memproses...';
-  });
-});
-</script>
-{% endblock %}
+{% block extra_js %}{% endblock %}

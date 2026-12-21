@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Pesanan Saya{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="pesanan-page">
+  <h1>Pesanan Saya</h1>
+  <p>Semua riwayat transaksi kamu di rumahkita.id</p>
+
+  <!-- Filter tabs -->
+  <div class="filter-tabs" role="tablist" aria-label="Filter status pesanan">
+    {% for label, key, count in [
+      ('Semua','all',order_counts.all),('Diproses','diproses',order_counts.diproses),
+      ('Dikirim','dikirim',order_counts.dikirim),('Selesai','selesai',order_counts.selesai),
+      ('Dibatalkan','batal',order_counts.batal)
+    ] %}
+    <button class="filter-tab {% if loop.first %}active{% endif %}"
+            role="tab" onclick="filterOrders('{{ key }}')" id="ftab-{{ key }}">
+      {{ label }}
+      <span class="filter-tab-badge">{{ count }}</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  <!-- Search -->
+  <div class="pesanan-search-wrap">
+    <i class="ti ti-search pesanan-search-icon" aria-hidden="true"></i>
+    <input class="pesanan-search" type="search" id="order-search"
+           placeholder="Cari nomor pesanan atau nama produk..."
+           aria-label="Cari pesanan" />
+  </div>
+
+  <!-- Orders list -->
+  <div id="orders-list">
+    {% for item in transaksi_list %}
+      {% set id_trx   = item.id_transaksi %}
+      {% set no       = '#RK-%05d'|format(item.id_transaksi) %}
+      {% set tgl      = item.tanggal|string|truncate(10,true,'') %}
+      {% set status   = item.status %}
+      {% set pes_stat = item.status_pesanan or item.status %}
+
+    <div class="order-card" data-status="{{ pes_stat }}" data-id="{{ no }}">
+      <div class="order-card-hd">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="order-id">{{ no }}</span>
+          <span class="order-date"><i class="ti ti-calendar" style="font-size:12px"></i> {{ tgl }}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          {% if pes_stat == 'diproses' or status == 'dibayar' %}
+            <span class="status-pill pill-y">⏳ Diproses</span>
+          {% elif pes_stat == 'dikirim' %}
+            <span class="status-pill pill-b">🚚 Dikirim</span>
+          {% elif pes_stat == 'selesai' or status == 'selesai' %}
+            <span class="status-pill pill-g">✓ Selesai</span>
+          {% elif status == 'dibatalkan' %}
+            <span class="status-pill pill-r">✕ Dibatalkan</span>
+          {% else %}
+            <span class="status-pill pill-m">{{ status }}</span>
+          {% endif %}
+          <a href="{{ url_for('status_pesanan', id=id_trx) }}" style="font-size:12.5px;color:var(--green);font-weight:500">Lacak →</a>
+        </div>
+      </div>
+
+      <div class="order-card-body">
+        <div class="order-items">
+          <div class="order-item-row">
+            <div class="oi-img" aria-hidden="true">📦</div>
+            <div style="flex:1"><div class="oi-name">Pesanan rumahkita.id</div></div>
+            <div class="oi-price">${{ '%.2f'|format(item.total_usd) }}</div>
+          </div>
+        </div>
+
+        <div class="order-card-ft">
+          <div class="order-total-wrap">
+            Total:
+            <span class="order-total">
+              ${{ '%.2f'|format(item.total_usd) }}
+            </span>
+          </div>
+          <div class="order-actions">
+            <a href="{{ url_for('status_pesanan', id=id_trx) }}" class="oa-btn">
+              <i class="ti ti-package" aria-hidden="true"></i> Detail
+            </a>
+            {% if pes_stat == 'selesai' or status == 'selesai' %}
+            <button class="oa-btn" onclick="Toast.show('Menambahkan ulang ke keranjang...','default');setTimeout(()=>Toast.show('Produk ditambahkan! 🛍','success'),800)">
+              <i class="ti ti-refresh" aria-hidden="true"></i> Beli Lagi
+            </button>
+            {% endif %}
+            {% if pes_stat in ['diproses','dikirim'] %}
+            <button class="oa-btn" onclick="Toast.show('Permintaan bantuan pesanan berhasil diterima','success')">
+              <i class="ti ti-alert-circle" aria-hidden="true"></i> Komplain
+            </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="empty-state {% if transaksi_list %}hidden{% endif %}" id="empty-state">
+    <div class="empty-state-icon">📭</div>
+    <h3>{% if transaksi_list %}Tidak ada pesanan ditemukan{% else %}Belum ada pesanan{% endif %}</h3>
+    <p>{% if transaksi_list %}Coba filter atau kata kunci yang berbeda{% else %}Pesanan yang sudah dibuat akan tampil di halaman ini.{% endif %}</p>
+    <a href="{{ url_for('cari') }}" class="btn btn-primary" style="margin-top:16px">
+      <i class="ti ti-search"></i> Mulai Belanja
+    </a>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}{% endblock %}
+
+

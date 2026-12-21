@@ -1,296 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Admin Dashboard{% endblock %}
+{% block body_class %}sidebar-shell sidebar-shell-admin{% endblock %}
 
-{% block extra_css %}
-<style>
-/* ================================================================
-   admin/dashboard.css
-================================================================ */
-
-/* ── Layout ───────────────────────────────────────────────── */
-.admin-wrap { display: flex; min-height: calc(100vh - var(--nav-h)); }
-
-/* ── Sidebar ──────────────────────────────────────────────── */
-.admin-sidebar {
-  width: 240px; min-width: 240px;
-  background: #1e1b18;
-  padding: 16px 12px;
-  position: sticky; top: var(--nav-h);
-  height: calc(100vh - var(--nav-h));
-  overflow-y: auto; scrollbar-width: none;
-}
-.admin-sidebar::-webkit-scrollbar { display: none; }
-
-.admin-logo {
-  display: flex; align-items: center; gap: 9px;
-  padding: 8px 10px 18px;
-  border-bottom: 1px solid rgba(255,255,255,.08);
-  margin-bottom: 10px;
-}
-.admin-logo-icon {
-  width: 32px; height: 32px; border-radius: var(--r-sm);
-  background: var(--brown); display: flex; align-items: center;
-  justify-content: center; font-size: 16px;
-}
-.admin-logo-text { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.9); }
-.admin-logo-sub  { font-size: 10.5px; color: rgba(255,255,255,.4); margin-top: 1px; }
-
-.admin-nav-group { margin-bottom: 6px; }
-.admin-nav-label {
-  font-size: 10px; letter-spacing: .08em;
-  text-transform: uppercase; color: rgba(255,255,255,.3);
-  padding: 12px 10px 5px; display: block;
-}
-.admin-nav-item {
-  display: flex; align-items: center; gap: 9px;
-  padding: 9px 10px; border-radius: var(--r-sm);
-  font-size: 13px; color: rgba(255,255,255,.58);
-  cursor: pointer; transition: all .18s;
-  margin-bottom: 2px; border: none;
-  background: transparent; width: 100%;
-  text-align: left; text-decoration: none;
-}
-.admin-nav-item:hover  { background: rgba(255,255,255,.07); color: rgba(255,255,255,.9); }
-.admin-nav-item.active { background: rgba(255,255,255,.12); color: var(--white); font-weight: 500; }
-.admin-nav-item i      { font-size: 15px; width: 17px; flex-shrink: 0; }
-.admin-nav-badge {
-  margin-left: auto; min-width: 18px; height: 18px;
-  background: var(--red); color: var(--white);
-  font-size: 10px; font-weight: 700;
-  border-radius: var(--r-pill); padding: 0 4px;
-  display: flex; align-items: center; justify-content: center;
-}
-.admin-nav-badge.gem { background: var(--gem); }
-
-/* ── Main ─────────────────────────────────────────────────── */
-.admin-main { flex: 1; padding: 24px clamp(14px,3vw,36px); min-width: 0; background: #F9F7F4; }
-
-/* Page header */
-.admin-page-hd {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  margin-bottom: 22px; flex-wrap: wrap; gap: 12px;
-}
-.admin-page-hd h1 { font-family: var(--font-serif); font-size: 1.5rem; color: var(--text); margin-bottom: 2px; }
-.admin-page-hd p  { font-size: 13px; color: var(--text-muted); }
-.admin-date { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; gap: 5px; }
-
-/* ── Stat cards ───────────────────────────────────────────── */
-.stat-grid-5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-bottom: 20px; }
-.stat-card {
-  background: var(--white); border: 1px solid var(--border);
-  border-radius: var(--r-md); padding: 16px 18px;
-  position: relative; overflow: hidden; transition: box-shadow .22s;
-}
-.stat-card:hover { box-shadow: var(--shadow-sm); }
-.stat-card-accent {
-  position: absolute; left: 0; top: 0; bottom: 0;
-  width: 3px; border-radius: var(--r-md) 0 0 var(--r-md);
-}
-.ac-green  { background: var(--green); }
-.ac-gem    { background: var(--gem); }
-.ac-brown  { background: var(--brown); }
-.ac-blue   { background: #3B82F6; }
-.ac-red    { background: var(--red); }
-.stat-icon {
-  width: 34px; height: 34px; border-radius: var(--r-sm);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px; margin-bottom: 10px;
-}
-.si-green  { background: var(--green-pale);   color: var(--green); }
-.si-gem    { background: var(--gem-pale);     color: #7a5000; }
-.si-brown  { background: var(--cream-dark);   color: var(--brown); }
-.si-blue   { background: #EFF6FF;             color: #2563EB; }
-.si-red    { background: #fde8e6;             color: var(--red); }
-.stat-val   { font-family: var(--font-serif); font-size: 1.65rem; color: var(--text); line-height: 1; }
-.stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-.stat-delta { font-size: 11px; margin-top: 7px; display: flex; align-items: center; gap: 3px; font-weight: 500; }
-.delta-up   { color: var(--green); }
-.delta-down { color: var(--red); }
-
-/* ── Cards / panels ───────────────────────────────────────── */
-.panel {
-  background: var(--white); border: 1px solid var(--border);
-  border-radius: var(--r-md); overflow: hidden; margin-bottom: 16px;
-}
-.panel-hd {
-  padding: 13px 18px; border-bottom: 1px solid var(--border-light);
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 8px;
-}
-.panel-hd h3 { font-size: 14px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 7px; }
-.panel-hd h3 i { color: var(--green); font-size: 15px; }
-.panel-body { padding: 0; }
-
-/* ── Grid layouts ─────────────────────────────────────────── */
-.grid-2  { display: grid; grid-template-columns: 1fr 1fr;      gap: 16px; margin-bottom: 16px; }
-.grid-3  { display: grid; grid-template-columns: 2fr 1fr 1fr;  gap: 16px; margin-bottom: 16px; }
-.grid-32 { display: grid; grid-template-columns: 3fr 2fr;      gap: 16px; margin-bottom: 16px; }
-
-/* ── Tables ───────────────────────────────────────────────── */
-.tbl-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-thead th {
-  padding: 9px 14px; text-align: left;
-  font-size: 11px; font-weight: 700; letter-spacing: .05em;
-  text-transform: uppercase; color: var(--text-muted);
-  border-bottom: 1px solid var(--border-light);
-  background: #FAFAF8; white-space: nowrap;
-}
-tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border-light); color: var(--text); vertical-align: middle; }
-tbody tr:last-child td { border-bottom: none; }
-tbody tr:hover td { background: var(--cream); }
-
-.td-user { display: flex; align-items: center; gap: 9px; }
-.td-avatar {
-  width: 32px; height: 32px; border-radius: 50%;
-  background: var(--brown); color: var(--white);
-  font-size: 12px; font-weight: 700; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-.td-name  { font-size: 13px; font-weight: 500; }
-.td-email { font-size: 11.5px; color: var(--text-muted); }
-.td-img { width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--cream-dark); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
-.td-prod { display: flex; align-items: center; gap: 8px; }
-
-/* Status pills */
-.pill {
-  display: inline-flex; align-items: center; gap: 3px;
-  padding: 2px 9px; border-radius: var(--r-pill);
-  font-size: 11px; font-weight: 600; white-space: nowrap;
-}
-.pill-g  { background: var(--green-pale);   color: var(--green); }
-.pill-y  { background: var(--gem-pale);     color: #7a5000; }
-.pill-r  { background: #fde8e6;             color: var(--red); }
-.pill-b  { background: #EFF6FF;             color: #2563EB; }
-.pill-m  { background: var(--cream-dark);   color: var(--text-muted); }
-
-/* Action icon buttons */
-.icon-btn {
-  width: 28px; height: 28px; border-radius: var(--r-sm);
-  border: 1.5px solid var(--border); background: var(--white);
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 13px; color: var(--text-muted); cursor: pointer;
-  transition: all .18s;
-}
-.icon-btn:hover           { border-color: var(--green); color: var(--green); }
-.icon-btn.danger:hover    { border-color: var(--red);   color: var(--red); }
-.icon-btn.warn:hover      { border-color: var(--gem);   color: #7a5000; }
-.icon-btn-row { display: flex; gap: 4px; }
-
-/* ── Gem threshold control ────────────────────────────────── */
-.threshold-card {
-  background: linear-gradient(135deg, var(--gem-pale), #fffbe8);
-  border: 1px solid rgba(233,168,37,.35);
-  border-radius: var(--r-md); padding: 18px 20px; margin-bottom: 16px;
-}
-.threshold-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-.threshold-hd h3 { font-size: 14px; font-weight: 600; color: var(--text); }
-.threshold-hd i  { color: var(--gem); font-size: 18px; }
-.threshold-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
-.threshold-label { font-size: 13px; font-weight: 500; color: var(--text-muted); min-width: 160px; }
-.threshold-slider { flex: 1; min-width: 120px; accent-color: var(--gem); }
-.threshold-val {
-  font-family: var(--font-serif); font-size: 1.4rem; color: #7a5000;
-  min-width: 52px; text-align: center; font-weight: 600;
-}
-.threshold-apply {
-  padding: 8px 18px; border-radius: var(--r-pill);
-  background: var(--gem); color: var(--white); border: none;
-  font-size: 13px; font-weight: 600; cursor: pointer;
-  transition: background .2s; display: flex; align-items: center; gap: 6px;
-}
-.threshold-apply:hover { background: #c98c10; }
-
-/* ── Mini metric row ──────────────────────────────────────── */
-.metric-row {
-  display: flex; gap: 0;
-  border: 1px solid var(--border); border-radius: var(--r-md);
-  overflow: hidden; margin-bottom: 16px;
-}
-.metric-item {
-  flex: 1; padding: 16px; text-align: center;
-  border-right: 1px solid var(--border-light);
-}
-.metric-item:last-child { border-right: none; }
-.metric-num   { font-family: var(--font-serif); font-size: 1.5rem; color: var(--text); }
-.metric-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-.metric-sub   { font-size: 11px; margin-top: 5px; }
-
-/* ── Activity feed ────────────────────────────────────────── */
-.activity-feed { display: flex; flex-direction: column; gap: 0; }
-.activity-item {
-  display: flex; gap: 11px; padding: 12px 18px;
-  border-bottom: 1px solid var(--border-light);
-  align-items: flex-start; transition: background .15s;
-}
-.activity-item:last-child { border-bottom: none; }
-.activity-item:hover { background: var(--cream); }
-.activity-icon {
-  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center; font-size: 14px;
-}
-.ai-green { background: var(--green-pale); color: var(--green); }
-.ai-gem   { background: var(--gem-pale);   color: #7a5000; }
-.ai-blue  { background: #EFF6FF;           color: #2563EB; }
-.ai-red   { background: #fde8e6;           color: var(--red); }
-.ai-brown { background: var(--cream-dark); color: var(--brown); }
-.activity-text  { font-size: 13px; color: var(--text); line-height: 1.5; flex: 1; }
-.activity-text strong { font-weight: 600; }
-.activity-time  { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
-
-/* ── Mini bar for category usage ─────────────────────────── */
-.cat-bar-wrap { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
-.cat-bar-row  { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.cat-bar-label{ min-width: 140px; color: var(--text); }
-.cat-bar-track{ flex: 1; height: 7px; background: var(--cream-dark); border-radius: 4px; overflow: hidden; }
-.cat-bar-fill { height: 100%; border-radius: 4px; transition: width .7s var(--ease); }
-.cat-bar-count{ min-width: 40px; text-align: right; font-size: 12px; color: var(--text-muted); font-weight: 600; }
-
-/* ── System health pills ──────────────────────────────────── */
-.health-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; padding: 14px 18px; }
-.health-item {
-  padding: 12px 14px; border-radius: var(--r-sm);
-  background: var(--cream); border: 1px solid var(--border-light);
-  display: flex; align-items: center; gap: 10px;
-}
-.health-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.health-name  { font-size: 13px; font-weight: 500; color: var(--text); }
-.health-status{ font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
-
-/* ── Search input ─────────────────────────────────────────── */
-.tbl-search {
-  padding: 7px 12px; border: 1.5px solid var(--border);
-  border-radius: var(--r-pill); font-size: 13px; outline: none;
-  transition: border-color .2s;
-}
-.tbl-search:focus { border-color: var(--green-mid); }
-
-/* ── Top bar ──────────────────────────────────────────────── */
-.admin-topbar {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--white); border: 1px solid var(--border);
-  border-radius: var(--r-md); padding: 10px 16px;
-  margin-bottom: 18px; flex-wrap: wrap; gap: 8px;
-}
-.topbar-item {
-  display: flex; align-items: center; gap: 6px;
-  font-size: 12.5px; color: var(--text-muted);
-}
-.topbar-item strong { color: var(--text); }
-.topbar-divider { height: 18px; width: 1px; background: var(--border); }
-
-/* ── Responsive ───────────────────────────────────────────── */
-@media (max-width: 1100px) { .stat-grid-5 { grid-template-columns: repeat(3,1fr); } }
-@media (max-width: 900px)  { .grid-3 { grid-template-columns: 1fr; } .grid-32 { grid-template-columns: 1fr; } }
-@media (max-width: 780px)  {
-  .admin-sidebar { display: none; }
-  .stat-grid-5   { grid-template-columns: repeat(2,1fr); }
-  .grid-2        { grid-template-columns: 1fr; }
-  .health-grid   { grid-template-columns: 1fr 1fr; }
-}
-@media (max-width: 480px)  { .stat-grid-5 { grid-template-columns: 1fr 1fr; } }
-</style>
-{% endblock %}
+{% block extra_css %}{% endblock %}
 
 {% block content %}
 <div class="admin-wrap">
@@ -326,13 +38,13 @@ tbody tr:hover td { background: var(--cream); }
     </div>
 
     <div class="admin-nav-group">
-      <span class="admin-nav-label">Sistem Rekomendasi</span>
+      <span class="admin-nav-label">Kurasi Produk</span>
       <button class="admin-nav-item" onclick="adminSection('gem')">
         <i class="ti ti-diamond"></i> Hidden Gem
         <span class="admin-nav-badge gem">3</span>
       </button>
       <button class="admin-nav-item" onclick="adminSection('model')">
-        <i class="ti ti-brain"></i> Model ML
+        <i class="ti ti-brain"></i> Rekomendasi Produk
       </button>
       <button class="admin-nav-item" onclick="adminSection('laporan')">
         <i class="ti ti-chart-bar"></i> Laporan & Analitik
@@ -344,7 +56,7 @@ tbody tr:hover td { background: var(--cream); }
       <button class="admin-nav-item" onclick="adminSection('kategori')">
         <i class="ti ti-tag"></i> Kategori & Sub
       </button>
-      <button class="admin-nav-item" onclick="Toast.show('Fitur log segera hadir','info')">
+      <button class="admin-nav-item" onclick="adminSection('overview')">
         <i class="ti ti-file-text"></i> Activity Log
       </button>
       <a href="{{ url_for('index') }}" class="admin-nav-item">
@@ -372,17 +84,17 @@ tbody tr:hover td { background: var(--cream); }
       </div>
       <div class="topbar-divider"></div>
       <div class="topbar-item">
-        <i class="ti ti-database" style="color:var(--green)"></i>
-        Database: <strong style="color:var(--green)">Online</strong>
+        <i class="ti ti-circle-check" style="color:var(--green)"></i>
+        Operasional: <strong style="color:var(--green)">Aktif</strong>
       </div>
       <div class="topbar-divider"></div>
       <div class="topbar-item">
         <i class="ti ti-brain" style="color:var(--gem)"></i>
-        Model ML: <strong style="color:var(--gem)">Aktif</strong>
+        Rekomendasi: <strong style="color:var(--gem)">Siap</strong>
       </div>
       <button class="btn btn-primary btn-sm" style="margin-left:auto"
               onclick="runModel()" id="btn-run-model">
-        <i class="ti ti-refresh"></i> Jalankan Model
+        <i class="ti ti-refresh"></i> Perbarui Rekomendasi
       </button>
     </div>
 
@@ -393,8 +105,8 @@ tbody tr:hover td { background: var(--cream); }
         <div>
           <h1>Dashboard Admin</h1>
           <p class="admin-date">
-            <i class="ti ti-calendar"></i>
-            Kamis, 4 Juni 2026 &nbsp;·&nbsp; Data diperbarui real-time
+            <i class="ti ti-chart-bar"></i>
+            Ringkasan aktivitas dan performa marketplace
           </p>
         </div>
       </div>
@@ -402,13 +114,13 @@ tbody tr:hover td { background: var(--cream); }
       <!-- Stat grid 5 -->
       <div class="stat-grid-5">
         {% for icon, val, label, ac, si, delta, up in [
-          ('ti-users',        '10.420', 'Total Pengguna',     'ac-green', 'si-green', '+124 minggu ini', True),
-          ('ti-store',        '348',    'Pedagang UMKM',      'ac-brown', 'si-brown', '+12 bulan ini',   True),
-          ('ti-package',      '10.000', 'Total Produk',       'ac-blue',  'si-blue',  '+86 minggu ini',  True),
-          ('ti-diamond',      '1.240',  'Produk Hidden Gem',  'ac-gem',   'si-gem',   'Skor ≥ 0.60',     True),
-          ('ti-shopping-cart','9.847',  'Total Transaksi',    'ac-red',   'si-red',   '$842.3K revenue',  True),
+          ('ti-users',        admin_stats.pengguna,   'Total Pengguna',    'ac-green', 'si-green', 'Akun terdaftar', True),
+          ('ti-store',        admin_stats.pedagang,   'Toko UMKM',         'ac-brown', 'si-brown', 'Toko bergabung', True),
+          ('ti-package',      admin_stats.produk,     'Produk Aktif',      'ac-blue',  'si-blue',  'Tersedia di katalog', True),
+          ('ti-diamond',      admin_stats.hidden_gem, 'Produk Pilihan',    'ac-gem',   'si-gem',   'Kurasi unggulan', True),
+          ('ti-shopping-cart',admin_stats.transaksi,  'Total Transaksi',   'ac-red',   'si-red',   'Pesanan tercatat', True),
         ] %}
-        <div class="stat-card" style="animation:fadeUp .4s ease {{ loop.index0 * .07 }}s both">
+        <div class="stat-card" style="animation:fadeUp .4s ease {{ loop.index0 * 0.07 }}s both">
           <div class="stat-card-accent {{ ac }}"></div>
           <div class="stat-icon {{ si }}"><i class="ti {{ icon }}"></i></div>
           <div class="stat-val">{{ val }}</div>
@@ -428,23 +140,23 @@ tbody tr:hover td { background: var(--cream); }
         <div class="panel">
           <div class="panel-hd">
             <h3><i class="ti ti-activity"></i> Aktivitas Terkini</h3>
-            <span style="font-size:12px;color:var(--text-muted)">Live</span>
+            <span style="font-size:12px;color:var(--text-muted)">Terbaru</span>
           </div>
           <div class="panel-body">
             <div class="activity-feed" role="log" aria-label="Feed aktivitas sistem">
               {% for icon, cls, text, time in [
                 ('ti-user-plus',      'ai-green', '<strong>Pengguna baru</strong> — Siti Rahayu mendaftar sebagai pembeli dari Yogyakarta',                '2 menit lalu'),
-                ('ti-diamond',        'ai-gem',   '<strong>Hidden Gem baru</strong> — "Cleaning Spray Organik" oleh Toko Hijau mendapat skor 0.84',         '8 menit lalu'),
+                ('ti-diamond',        'ai-gem',   '<strong>Produk pilihan baru</strong> — Cleaning Spray Organik masuk koleksi unggulan',                    '8 menit lalu'),
                 ('ti-shopping-cart',  'ai-blue',  '<strong>Pesanan #RK-01042</strong> — $173.92 dari Budi S. berhasil dibayar',                             '15 menit lalu'),
                 ('ti-store',          'ai-brown', '<strong>Pedagang baru</strong> — "Gerabah Jaya Bantul" bergabung dan menunggu verifikasi',                '32 menit lalu'),
-                ('ti-brain',          'ai-gem',   '<strong>Model ML</strong> — Rekomendasi diperbarui untuk 2.841 pengguna aktif',                           '1 jam lalu'),
+                ('ti-brain',          'ai-gem',   '<strong>Koleksi rekomendasi</strong> — Daftar produk pilihan berhasil diperbarui',                          '1 jam lalu'),
                 ('ti-alert-circle',   'ai-red',   '<strong>Stok menipis</strong> — Power Strip 5-Slot (SafePower ID) tersisa 8 unit',                        '1 jam lalu'),
                 ('ti-user-check',     'ai-green', '<strong>Pedagang diverifikasi</strong> — Kebun Asri Bandung status berubah ke Terverifikasi',              '3 jam lalu'),
                 ('ti-credit-card',    'ai-blue',  '<strong>Transaksi selesai</strong> — Pesanan #RK-01035 dikonfirmasi oleh pembeli',                         '4 jam lalu'),
               ] %}
               <div class="activity-item">
                 <div class="activity-icon {{ cls }}"><i class="ti {{ icon }}"></i></div>
-                <div class="activity-text">{{ text }}</div>
+                <div class="activity-text">{{ text|safe }}</div>
                 <div class="activity-time">{{ time }}</div>
               </div>
               {% endfor %}
@@ -459,24 +171,23 @@ tbody tr:hover td { background: var(--cream); }
           </div>
           <div class="panel-body">
             <div class="cat-bar-wrap">
-              {% for cat, count, pct, color in [
-                ('Cleaning Supplies', '5.400', 54, 'var(--green)'),
-                ('Household Items',   '2.000', 20, 'var(--brown-light)'),
-                ('Garden & Outdoor',  '1.800', 18, 'var(--gem)'),
-                ('Condiments',        '800',    8, '#3B82F6'),
-              ] %}
+              {% for category in category_distribution %}
               <div class="cat-bar-row">
-                <div class="cat-bar-label">{{ cat }}</div>
+                <div class="cat-bar-label">{{ category.nama }}</div>
                 <div class="cat-bar-track">
-                  <div class="cat-bar-fill" style="width:{{ pct }}%;background:{{ color }}"></div>
+                  <div class="cat-bar-fill" style="width:{{ category.persen }}%;background:{{ category.warna }}"></div>
                 </div>
-                <div class="cat-bar-count">{{ count }}</div>
+                <div class="cat-bar-count">{{ category.jumlah }}</div>
               </div>
               {% endfor %}
             </div>
             <!-- Metric row -->
             <div class="metric-row" style="margin:0 14px 14px;border-radius:var(--r-sm)">
-              {% for num, label in [('54%','Kebersihan'),('18%','Taman'),('20%','Perabot')] %}
+              {% for num, label in [
+                ((category_distribution[0].persen|string) ~ '%', category_distribution[0].nama),
+                ((category_distribution[1].persen|string) ~ '%', category_distribution[1].nama),
+                ((category_distribution[2].persen|string) ~ '%', category_distribution[2].nama)
+              ] %}
               <div class="metric-item">
                 <div class="metric-num">{{ num }}</div>
                 <div class="metric-label">{{ label }}</div>
@@ -488,21 +199,21 @@ tbody tr:hover td { background: var(--cream); }
 
       </div>
 
-      <!-- System health -->
+      <!-- Operational summary -->
       <div class="panel">
         <div class="panel-hd">
-          <h3><i class="ti ti-server"></i> Status Sistem</h3>
-          <span class="pill pill-g">● Semua normal</span>
+          <h3><i class="ti ti-clipboard-check"></i> Ringkasan Operasional</h3>
+          <span class="pill pill-g">● Berjalan baik</span>
         </div>
         <div class="panel-body">
           <div class="health-grid">
             {% for name, status, dot_color, ok in [
-              ('Flask Server',        'Running · port 5000',  '#22c55e', True),
-              ('Database SQLite',     'Online · 10.000 rows', '#22c55e', True),
-              ('Model ML CF',         'Aktif · v2.1.0',       '#22c55e', True),
-              ('Content-Based Filter','Aktif · v1.8.3',       '#22c55e', True),
-              ('Hidden Gem Scorer',   'Running · threshold 0.60', '#22c55e', True),
-              ('API Endpoints',       '5/5 aktif',            '#22c55e', True),
+              ('Akun Pengguna',       (admin_stats.pengguna|string) ~ ' akun terdaftar', '#22c55e', True),
+              ('Toko UMKM',           (admin_stats.pedagang|string) ~ ' toko bergabung', '#22c55e', True),
+              ('Katalog Produk',      (admin_stats.produk|string) ~ ' produk tersedia', '#22c55e', True),
+              ('Produk Pilihan',      (admin_stats.hidden_gem|string) ~ ' produk unggulan', '#22c55e', True),
+              ('Transaksi',           (admin_stats.transaksi|string) ~ ' transaksi tercatat', '#22c55e', True),
+              ('Layanan Rekomendasi', 'Siap digunakan', '#22c55e', True),
             ] %}
             <div class="health-item">
               <div class="health-dot" style="background:{{ dot_color }}"></div>
@@ -521,7 +232,7 @@ tbody tr:hover td { background: var(--cream); }
     <!-- ══ SECTION: PENGGUNA ══ -->
     <div id="admin-pengguna" style="display:none">
       <div class="admin-page-hd">
-        <div><h1>Manajemen Pengguna</h1><p>10.420 pengguna terdaftar</p></div>
+        <div><h1>Manajemen Pengguna</h1><p>{{ admin_stats.pengguna }} pengguna terdaftar</p></div>
         <button class="btn btn-primary btn-sm" onclick="Toast.show('Ekspor data pengguna','info')">
           <i class="ti ti-download"></i> Ekspor
         </button>
@@ -538,36 +249,25 @@ tbody tr:hover td { background: var(--cream); }
                 <tr><th>Pengguna</th><th>Peran</th><th>Kota</th><th>Bergabung</th><th>Status</th><th>Aksi</th></tr>
               </thead>
               <tbody>
-                {% for name, email, peran, kota, tgl, status in [
-                  ('Budi Santoso',   'budi@email.com',    'pembeli',  'Jakarta',    '1 Jun 2025',  'aktif'),
-                  ('Rina Wijaya',    'rina@email.com',    'pedagang', 'Bandung',    '15 Mar 2025', 'aktif'),
-                  ('Dimas Pratama',  'dimas@email.com',   'pembeli',  'Surabaya',   '3 Apr 2025',  'aktif'),
-                  ('Siti Aisyah',    'siti@email.com',    'pembeli',  'Yogyakarta', '28 Mei 2025', 'aktif'),
-                  ('Hendra Budiman', 'hendra@email.com',  'pedagang', 'Solo',       '12 Feb 2025', 'nonaktif'),
-                  ('Ani Kurniasih',  'ani@email.com',     'pembeli',  'Denpasar',   '4 Jun 2025',  'aktif'),
-                  ('Admin Sistem',   'admin@rumahkita.id','admin',    'Jakarta',    '1 Jan 2025',  'aktif'),
-                ] %}
+                {% for user in admin_users %}
                 <tr>
                   <td>
                     <div class="td-user">
-                      <div class="td-avatar">{{ name[0] }}</div>
+                      <div class="td-avatar">{{ user.nama[0] }}</div>
                       <div>
-                        <div class="td-name">{{ name }}</div>
-                        <div class="td-email">{{ email }}</div>
+                        <div class="td-name">{{ user.nama }}</div>
+                        <div class="td-email">{{ user.email }}</div>
                       </div>
                     </div>
                   </td>
                   <td>
-                    {% if peran == 'admin' %}<span class="pill pill-r">Admin</span>
-                    {% elif peran == 'pedagang' %}<span class="pill pill-y">Pedagang</span>
+                    {% if user.peran == 'admin' %}<span class="pill pill-r">Admin</span>
+                    {% elif user.peran == 'pedagang' %}<span class="pill pill-y">Pedagang</span>
                     {% else %}<span class="pill pill-g">Pembeli</span>{% endif %}
                   </td>
-                  <td style="font-size:12.5px;color:var(--text-muted)">{{ kota }}</td>
-                  <td style="font-size:12px;color:var(--text-muted)">{{ tgl }}</td>
-                  <td>
-                    {% if status == 'aktif' %}<span class="pill pill-g">● Aktif</span>
-                    {% else %}<span class="pill pill-m">● Nonaktif</span>{% endif %}
-                  </td>
+                  <td style="font-size:12.5px;color:var(--text-muted)">{{ user.kota }}</td>
+                  <td style="font-size:12px;color:var(--text-muted)">{{ user.dibuat_pada|string|truncate(10,true,'') }}</td>
+                  <td><span class="pill pill-g">● Aktif</span></td>
                   <td>
                     <div class="icon-btn-row">
                       <button class="icon-btn" title="Detail"><i class="ti ti-eye"></i></button>
@@ -589,7 +289,7 @@ tbody tr:hover td { background: var(--cream); }
     <!-- ══ SECTION: PEDAGANG ══ -->
     <div id="admin-pedagang" style="display:none">
       <div class="admin-page-hd">
-        <div><h1>Manajemen Pedagang UMKM</h1><p>348 toko terdaftar · 12 menunggu verifikasi</p></div>
+        <div><h1>Manajemen Pedagang UMKM</h1><p>{{ admin_stats.pedagang }} toko terdaftar · {{ admin_stats.menunggu_verifikasi }} menunggu verifikasi</p></div>
       </div>
       <div class="panel">
         <div class="panel-hd">
@@ -605,28 +305,22 @@ tbody tr:hover td { background: var(--cream); }
             <table>
               <thead><tr><th>Toko</th><th>Pemilik</th><th>Kota</th><th>Produk</th><th>Revenue</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody>
-                {% for store, owner, kota, prod, rev, status in [
-                  ('Toko Bersih Jakarta',  'Rina Wijaya',    'Jakarta',    8,  '$2.840', 'terverifikasi'),
-                  ('Kebun Asri Bandung',   'Dedi Kurniawan', 'Bandung',    5,  '$1.240', 'terverifikasi'),
-                  ('SafePower ID',         'Hendra Budiman', 'Solo',       3,  '$980',   'terverifikasi'),
-                  ('Gerabah Jaya Bantul',  'Slamet Riyadi',  'Yogyakarta', 2,  '$0',     'menunggu'),
-                  ('Green Clean Store',    'Anis Putri',     'Surabaya',   6,  '$1.560', 'terverifikasi'),
-                  ('TechHome ID',          'Benny Santoso',  'Jakarta',    4,  '$640',   'menunggu'),
-                ] %}
+                {% for seller in admin_sellers %}
                 <tr>
-                  <td style="font-weight:600;font-size:13px">🏪 {{ store }}</td>
-                  <td style="font-size:12.5px">{{ owner }}</td>
-                  <td style="font-size:12px;color:var(--text-muted)">{{ kota }}</td>
-                  <td style="font-weight:600">{{ prod }}</td>
-                  <td style="color:var(--green);font-weight:600">{{ rev }}</td>
+                  <td style="font-weight:600;font-size:13px">🏪 {{ seller.nama_toko }}</td>
+                  <td style="font-size:12.5px">{{ seller.pemilik }}</td>
+                  <td style="font-size:12px;color:var(--text-muted)">{{ seller.kota }}</td>
+                  <td style="font-weight:600">{{ seller.jumlah_produk }}</td>
+                  <td style="color:var(--green);font-weight:600">${{ '%.2f'|format(seller.pendapatan) }}</td>
                   <td>
-                    {% if status == 'terverifikasi' %}<span class="pill pill-g">✓ Verified</span>
-                    {% else %}<span class="pill pill-y">⏳ Menunggu</span>{% endif %}
+                    {% if seller.status == 'terverifikasi' %}<span class="pill pill-g">✓ Terverifikasi</span>
+                    {% elif seller.status == 'aktif' %}<span class="pill pill-y">● Aktif</span>
+                    {% else %}<span class="pill pill-m">● Nonaktif</span>{% endif %}
                   </td>
                   <td>
                     <div class="icon-btn-row">
                       <button class="icon-btn"><i class="ti ti-eye"></i></button>
-                      {% if status == 'menunggu' %}
+                      {% if seller.status == 'aktif' %}
                       <button class="icon-btn" style="border-color:var(--green);color:var(--green)"
                               onclick="Toast.show('Toko berhasil diverifikasi ✓','success')" title="Verifikasi">
                         <i class="ti ti-check"></i>
@@ -647,7 +341,7 @@ tbody tr:hover td { background: var(--cream); }
     <!-- ══ SECTION: PRODUK ══ -->
     <div id="admin-produk" style="display:none">
       <div class="admin-page-hd">
-        <div><h1>Manajemen Produk</h1><p>10.000 produk dari semua toko</p></div>
+        <div><h1>Manajemen Produk</h1><p>{{ admin_stats.produk }} produk tersedia di katalog</p></div>
       </div>
       <div class="panel">
         <div class="panel-hd">
@@ -657,33 +351,25 @@ tbody tr:hover td { background: var(--cream); }
         <div class="panel-body">
           <div class="tbl-wrap">
             <table>
-              <thead><tr><th>Produk</th><th>Toko</th><th>Kategori</th><th>Harga</th><th>Stok</th><th>Gem Score</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Produk</th><th>Toko</th><th>Kategori</th><th>Harga</th><th>Stok</th><th>Nilai Produk</th><th>Aksi</th></tr></thead>
               <tbody>
-                {% for emoji,name,store,cat,price,stok,score,gem in [
-                  ('🧹','Cleaning Spray Anti-Bac','Toko Bersih Jakarta','Cleaning Supplies','$86.96',23,82,True),
-                  ('🌿','Plant Fertilizer Organik','Kebun Asri Bandung','Gardening Supplies','$54.20',15,76,True),
-                  ('🔌','Power Strip 5-Slot','SafePower ID','Electrical Supplies','$65.55',8,71,True),
-                  ('🌸','Air Freshener Lavender','Toko Bersih Jakarta','Home Fragrance','$45.80',31,45,False),
-                  ('💡','Extension Cord 5m','SafePower ID','Electrical Supplies','$98.11',12,38,False),
-                  ('🧽','Sponge Anti-Kuman','Toko Bersih Jakarta','Cleaning Supplies','$73.64',44,28,False),
-                  ('🚜','Lawn Mower Electric','Kebun Asri Bandung','Garden Equipment','$350.00',4,62,True),
-                  ('🫒','Olive Oil Premium','Green Clean Store','Cooking Essentials','$24.99',67,18,False),
-                ] %}
+                {% for product in admin_products %}
+                {% set score = (product.skor_gem * 100)|round|int %}
                 <tr>
                   <td>
                     <div class="td-prod">
-                      <div class="td-img">{{ emoji }}</div>
+                      <div class="td-img">📦</div>
                       <div>
-                        <div style="font-size:13px;font-weight:500">{{ name }}</div>
-                        {% if gem %}<span class="pill pill-y" style="font-size:10px;padding:1px 6px">✦ Gem</span>{% endif %}
+                        <div style="font-size:13px;font-weight:500">{{ product.nama_produk }}</div>
+                        {% if product.adalah_hidden_gem %}<span class="pill pill-y" style="font-size:10px;padding:1px 6px">✦ Pilihan</span>{% endif %}
                       </div>
                     </div>
                   </td>
-                  <td style="font-size:12px;color:var(--text-muted)">{{ store }}</td>
-                  <td style="font-size:12px;color:var(--text-muted)">{{ cat }}</td>
-                  <td style="font-weight:600;color:var(--green)">{{ price }}</td>
-                  <td style="font-weight:600;color:{% if stok <= 10 %}var(--red){% else %}var(--text){% endif %}">
-                    {{ stok }}{% if stok <= 10 %} ⚠{% endif %}
+                  <td style="font-size:12px;color:var(--text-muted)">{{ product.nama_toko }}</td>
+                  <td style="font-size:12px;color:var(--text-muted)">{{ product.subkategori }}</td>
+                  <td style="font-weight:600;color:var(--green)">${{ '%.2f'|format(product.harga_usd) }}</td>
+                  <td style="font-weight:600;color:{% if product.stok <= 10 %}var(--red){% else %}var(--text){% endif %}">
+                    {{ product.stok }}{% if product.stok <= 10 %} ⚠{% endif %}
                   </td>
                   <td>
                     <div style="display:flex;align-items:center;gap:6px">
@@ -710,20 +396,60 @@ tbody tr:hover td { background: var(--cream); }
     </div>
 
     <!-- ══ SECTION: GEM MANAGEMENT ══ -->
+    <div id="admin-pesanan" style="display:none">
+      <div class="admin-page-hd">
+        <div><h1>Manajemen Pesanan</h1><p>Pantau pesanan dan perkembangan pengiriman pelanggan</p></div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd">
+          <h3><i class="ti ti-shopping-cart"></i> Pesanan Terbaru</h3>
+          <button class="btn btn-outline btn-sm" onclick="Toast.show('Laporan pesanan sedang disiapkan','info')">
+            <i class="ti ti-file-export"></i> Export
+          </button>
+        </div>
+        <div class="panel-body">
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>No Pesanan</th><th>Pembeli</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody>
+                {% for order in admin_orders %}
+                <tr>
+                  <td style="font-weight:600">#RK-{{ '%05d'|format(order.id_transaksi) }}</td>
+                  <td>{{ order.nama_pembeli }}</td>
+                  <td style="font-weight:700;color:var(--green)">${{ '%.2f'|format(order.total_usd) }}</td>
+                  <td>
+                    <span class="pill {% if order.status_pesanan in ['selesai','tiba'] %}pill-g{% elif order.status_pesanan == 'dikirim' %}pill-b{% else %}pill-y{% endif %}">
+                      {{ order.status_pesanan|replace('_', ' ')|title }}
+                    </span>
+                  </td>
+                  <td>
+                    <button class="btn btn-sm btn-outline" onclick="Toast.show('Detail pesanan berhasil dibuka','info')">
+                      Detail
+                    </button>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="admin-gem" style="display:none">
       <div class="admin-page-hd">
-        <div><h1><i class="ti ti-diamond" style="color:var(--gem)"></i> Manajemen Hidden Gem</h1>
-        <p>Atur threshold dan pantau produk yang dipromosikan sistem</p></div>
+        <div><h1><i class="ti ti-diamond" style="color:var(--gem)"></i> Kurasi Produk Pilihan</h1>
+        <p>Kelola produk unggulan yang mendapatkan sorotan lebih di marketplace</p></div>
       </div>
 
       <!-- Threshold control -->
       <div class="threshold-card">
         <div class="threshold-hd">
           <i class="ti ti-adjustments-horizontal"></i>
-          <h3>Atur Threshold Hidden Gem</h3>
+          <h3>Kriteria Produk Pilihan</h3>
         </div>
         <div class="threshold-row">
-          <span class="threshold-label">Skor minimum Hidden Gem</span>
+          <span class="threshold-label">Nilai minimum kelayakan</span>
           <input class="threshold-slider" type="range" min="30" max="90" value="60"
                  id="gem-threshold" oninput="updateThreshold(this.value)" />
           <span class="threshold-val" id="threshold-display">0.60</span>
@@ -732,32 +458,28 @@ tbody tr:hover td { background: var(--cream); }
           </button>
         </div>
         <div style="font-size:12.5px;color:#7a5000">
-          Produk dengan skor ≥ <strong id="threshold-label">0.60</strong> akan ditampilkan sebagai Hidden Gem.
-          Saat ini: <strong>1.240 produk</strong> memenuhi syarat.
+          Produk dengan nilai ≥ <strong id="threshold-label">0.60</strong> akan masuk koleksi pilihan.
+          Saat ini: <strong>{{ admin_stats.hidden_gem }} produk</strong> memenuhi kriteria.
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-hd">
-          <h3><i class="ti ti-diamond"></i> Produk Hidden Gem Aktif (1.240)</h3>
-          <button class="btn btn-sm btn-outline" onclick="Toast.show('Re-scoring semua produk...','default');setTimeout(()=>Toast.show('Scoring selesai! 1.240 produk diperbarui','success'),2000)">
-            <i class="ti ti-refresh"></i> Re-score Semua
+          <h3><i class="ti ti-diamond"></i> Produk Pilihan Aktif ({{ admin_stats.hidden_gem }})</h3>
+          <button class="btn btn-sm btn-outline" onclick="Toast.show('Memperbarui daftar produk pilihan...','default');setTimeout(()=>Toast.show('Daftar produk pilihan berhasil diperbarui','success'),1200)">
+            <i class="ti ti-refresh"></i> Perbarui Daftar
           </button>
         </div>
         <div class="panel-body">
           <div class="tbl-wrap">
             <table>
-              <thead><tr><th>Produk</th><th>Toko</th><th>Skor</th><th>Impresi</th><th>Konversi</th><th>Label</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Produk</th><th>Toko</th><th>Nilai Produk</th><th>Stok</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody>
-                {% for emoji,name,store,score,impresi,konversi,label in [
-                  ('🧹','Cleaning Spray Anti-Bac','Toko Bersih Jakarta',82,1240,18,'Produk pilihan bulanan'),
-                  ('🌿','Plant Fertilizer Organik','Kebun Asri Bandung',76,985,7,'Populer di kotamu'),
-                  ('🔌','Power Strip 5-Slot','SafePower ID',71,616,3,'Sering dibeli bersamaan'),
-                  ('🚜','Lawn Mower Electric','Kebun Asri Bandung',62,412,1,'Hidden gem baru'),
-                ] %}
+                {% for product in admin_products if product.adalah_hidden_gem %}
+                {% set score = (product.skor_gem * 100)|round|int %}
                 <tr>
-                  <td><div class="td-prod"><div class="td-img">{{ emoji }}</div><div style="font-size:13px;font-weight:500">{{ name }}</div></div></td>
-                  <td style="font-size:12px;color:var(--text-muted)">{{ store }}</td>
+                  <td><div class="td-prod"><div class="td-img">📦</div><div style="font-size:13px;font-weight:500">{{ product.nama_produk }}</div></div></td>
+                  <td style="font-size:12px;color:var(--text-muted)">{{ product.nama_toko }}</td>
                   <td>
                     <div style="display:flex;align-items:center;gap:6px">
                       <div style="flex:1;height:5px;background:var(--cream-dark);border-radius:3px;overflow:hidden;min-width:60px">
@@ -766,9 +488,9 @@ tbody tr:hover td { background: var(--cream); }
                       <span style="font-size:11.5px;font-weight:600;color:#7a5000">{{ score }}%</span>
                     </div>
                   </td>
-                  <td style="font-weight:600">{{ impresi }}</td>
-                  <td style="color:var(--green);font-weight:600">{{ konversi }} terjual</td>
-                  <td><span class="pill pill-y">{{ label }}</span></td>
+                  <td style="font-weight:600">{{ product.stok }} unit</td>
+                  <td style="color:var(--green);font-weight:600">${{ '%.2f'|format(product.harga_usd) }}</td>
+                  <td><span class="pill pill-y">Produk Pilihan</span></td>
                   <td>
                     <div class="icon-btn-row">
                       <button class="icon-btn warn" title="Edit label"
@@ -776,7 +498,7 @@ tbody tr:hover td { background: var(--cream); }
                         <i class="ti ti-edit"></i>
                       </button>
                       <button class="icon-btn danger" title="Hapus dari gem"
-                              onclick="Toast.show('Produk dihapus dari Hidden Gem','success')">
+                              onclick="Toast.show('Produk dihapus dari koleksi pilihan','success')">
                         <i class="ti ti-diamond-off"></i>
                       </button>
                     </div>
@@ -790,16 +512,16 @@ tbody tr:hover td { background: var(--cream); }
       </div>
     </div>
 
-    <!-- ══ SECTION: MODEL ML ══ -->
+    <!-- ══ SECTION: RECOMMENDATION SETTINGS ══ -->
     <div id="admin-model" style="display:none">
       <div class="admin-page-hd">
-        <div><h1><i class="ti ti-brain" style="color:var(--gem)"></i> Model ML Rekomendasi</h1>
-        <p>Pantau dan jalankan model Content-Based & Collaborative Filtering</p></div>
+        <div><h1><i class="ti ti-brain" style="color:var(--gem)"></i> Pengaturan Rekomendasi</h1>
+        <p>Kelola cara produk pilihan ditampilkan kepada pelanggan</p></div>
       </div>
       <div class="grid-2">
         {% for title, method, acc, last, status, desc in [
-          ('Content-Based Filtering','Cosine Similarity','87.3%','2 jam lalu','Aktif','Rekomendasi berdasarkan kesamaan atribut produk (kategori, harga, subkategori)'),
-          ('Collaborative Filtering','Matrix Factorization','82.1%','2 jam lalu','Aktif','Rekomendasi berdasarkan pola belanja pengguna serupa'),
+          ('Produk Serupa','Kesamaan katalog','Sangat sesuai','Hari ini','Aktif','Menampilkan alternatif berdasarkan kategori, kisaran harga, dan jenis produk yang sedang dilihat.'),
+          ('Pilihan untuk Pelanggan','Minat belanja','Sesuai','Hari ini','Aktif','Menyusun produk berdasarkan interaksi dan minat belanja pelanggan.'),
         ] %}
         <div class="panel">
           <div class="panel-hd">
@@ -808,7 +530,7 @@ tbody tr:hover td { background: var(--cream); }
           </div>
           <div class="panel-body" style="padding:16px 18px">
             <div style="display:flex;flex-direction:column;gap:10px">
-              {% for k, v in [('Metode', method),('Akurasi', acc),('Terakhir dijalankan', last),('Dataset', '10.000 transaksi')] %}
+              {% for k, v in [('Pendekatan', method),('Tingkat kesesuaian', acc),('Pembaruan terakhir', last),('Cakupan katalog', (admin_stats.produk|string) ~ ' produk')] %}
               <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-muted);padding:8px 0;border-bottom:1px solid var(--border-light)">
                 <span>{{ k }}</span>
                 <span style="font-weight:600;color:var(--text)">{{ v }}</span>
@@ -816,7 +538,7 @@ tbody tr:hover td { background: var(--cream); }
               {% endfor %}
               <p style="font-size:12.5px;color:var(--text-muted);line-height:1.6">{{ desc }}</p>
               <button class="btn btn-primary btn-sm" onclick="runModel()">
-                <i class="ti ti-player-play"></i> Jalankan Sekarang
+                <i class="ti ti-refresh"></i> Perbarui Sekarang
               </button>
             </div>
           </div>
@@ -825,13 +547,13 @@ tbody tr:hover td { background: var(--cream); }
       </div>
 
       <div class="panel">
-        <div class="panel-hd"><h3><i class="ti ti-history"></i> Log Eksekusi Model</h3></div>
+        <div class="panel-hd"><h3><i class="ti ti-history"></i> Riwayat Pembaruan</h3></div>
         <div class="panel-body" style="padding:14px 18px">
           {% for time, event, result in [
-            ('04 Jun 2026 · 12.00','Model dijalankan (scheduled)','1.240 gem diperbarui, 10.420 rekomendasi digenerate'),
-            ('04 Jun 2026 · 06.00','Model dijalankan (scheduled)','1.238 gem diperbarui, 10.380 rekomendasi digenerate'),
-            ('03 Jun 2026 · 18.00','Re-score manual oleh Admin','Threshold diubah 0.55 → 0.60'),
-            ('03 Jun 2026 · 12.00','Model dijalankan (scheduled)','1.195 gem diperbarui'),
+            ('Hari ini · 12.00','Pembaruan rekomendasi terjadwal','Koleksi produk pilihan diperbarui'),
+            ('Hari ini · 06.00','Pemeriksaan katalog otomatis','Katalog siap direkomendasikan'),
+            ('Kemarin · 18.00','Kriteria produk pilihan disesuaikan','Nilai kelayakan berhasil disimpan'),
+            ('Kemarin · 12.00','Pembaruan rekomendasi terjadwal','Produk terbaru telah disertakan'),
           ] %}
           <div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-light);font-size:13px">
             <span style="color:var(--text-muted);min-width:180px;flex-shrink:0">{{ time }}</span>
@@ -853,12 +575,12 @@ tbody tr:hover td { background: var(--cream); }
       </div>
       <div class="stat-grid-5" style="grid-template-columns:repeat(4,1fr)">
         {% for val, label, sub in [
-          ('$842.3K','Total Revenue Platform','Semua waktu'),
-          ('9.847',  'Total Transaksi',        'Semua waktu'),
-          ('4.6 ★',  'Rating Rata-rata',       'Dari 128K ulasan'),
-          ('12.4%',  'Conversion Rate',        'Klik → Beli'),
+          ('$' ~ ('%.2f'|format(admin_stats.pendapatan)), 'Pendapatan Tercatat', 'Transaksi selesai'),
+          (admin_stats.transaksi, 'Total Transaksi', 'Semua status'),
+          (admin_stats.produk, 'Produk Aktif', 'Katalog saat ini'),
+          (admin_stats.hidden_gem, 'Produk Pilihan', 'Koleksi unggulan'),
         ] %}
-        <div class="stat-card" style="animation:fadeUp .4s ease {{ loop.index0*.07 }}s both">
+        <div class="stat-card" style="animation:fadeUp .4s ease {{ loop.index0 * 0.07 }}s both">
           <div class="stat-val" style="font-size:1.5rem">{{ val }}</div>
           <div class="stat-label">{{ label }}</div>
           <div class="stat-delta delta-up">{{ sub }}</div>
@@ -872,20 +594,14 @@ tbody tr:hover td { background: var(--cream); }
             <table>
               <thead><tr><th>Rank</th><th>Produk</th><th>Toko</th><th>Terjual</th><th>Revenue</th><th>Rating</th></tr></thead>
               <tbody>
-                {% for rank, emoji, name, store, sold, rev, rating in [
-                  (1,'🌸','Air Freshener Lavender','Wangi Indonesia',600,'$27.480','4.9 ★'),
-                  (2,'🚜','Lawn Mower Electric','Kebun Asri Bandung',600,'$210.000','4.7 ★'),
-                  (3,'🌿','Plant Fertilizer Organik','Kebun Asri Bandung',600,'$32.520','4.8 ★'),
-                  (4,'🌿','Garden Hose 15m','Kebun Raya Store',600,'$53.994','4.6 ★'),
-                  (5,'🧹','Cleaning Spray Anti-Bac','Toko Bersih Jakarta',428,'$37.259','4.8 ★'),
-                ] %}
+                {% for product in top_products %}
                 <tr>
-                  <td style="font-weight:700;color:var(--gem);font-size:16px">#{{ rank }}</td>
-                  <td><div class="td-prod"><div class="td-img">{{ emoji }}</div><div style="font-size:13px;font-weight:500">{{ name }}</div></div></td>
-                  <td style="font-size:12px;color:var(--text-muted)">{{ store }}</td>
-                  <td style="font-weight:600">{{ sold }} unit</td>
-                  <td style="color:var(--green);font-weight:600">{{ rev }}</td>
-                  <td style="color:var(--gem)">{{ rating }}</td>
+                  <td style="font-weight:700;color:var(--gem);font-size:16px">#{{ loop.index }}</td>
+                  <td><div class="td-prod"><div class="td-img">📦</div><div style="font-size:13px;font-weight:500">{{ product.nama_produk }}</div></div></td>
+                  <td style="font-size:12px;color:var(--text-muted)">{{ product.nama_toko }}</td>
+                  <td style="font-weight:600">{{ product.terjual }} unit</td>
+                  <td style="color:var(--green);font-weight:600">${{ '%.2f'|format(product.pendapatan) }}</td>
+                  <td style="color:var(--gem)">{{ '%.1f'|format(product.rata_ulasan or 0) }} ★</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -898,8 +614,8 @@ tbody tr:hover td { background: var(--cream); }
     <!-- ══ SECTION: KATEGORI ══ -->
     <div id="admin-kategori" style="display:none">
       <div class="admin-page-hd">
-        <div><h1>Kelola Kategori & Subkategori</h1><p>4 kategori · 11 subkategori</p></div>
-        <button class="btn btn-primary btn-sm" onclick="Toast.show('Form tambah kategori segera hadir','info')">
+        <div><h1>Kelola Kategori & Subkategori</h1><p>{{ category_distribution|length }} kategori · {{ subcategory_count }} subkategori</p></div>
+        <button class="btn btn-primary btn-sm" onclick="Toast.show('Kategori baru siap ditambahkan','info')">
           <i class="ti ti-plus"></i> Tambah Kategori
         </button>
       </div>
@@ -929,7 +645,7 @@ tbody tr:hover td { background: var(--cream); }
             </div>
             {% endfor %}
             <button class="btn btn-ghost btn-sm" style="margin-top:6px;width:100%;justify-content:center"
-                    onclick="Toast.show('Tambah subkategori segera hadir','info')">
+                    onclick="Toast.show('Subkategori baru siap ditambahkan','info')">
               <i class="ti ti-plus"></i> Tambah Subkategori
             </button>
           </div>
@@ -942,103 +658,5 @@ tbody tr:hover td { background: var(--cream); }
 </div>
 {% endblock %}
 
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', () => {
+{% block extra_js %}{% endblock %}
 
-  /* ── Section navigation ─────────────────────────────────── */
-  const adminSections = ['overview','pengguna','pedagang','produk','pesanan','gem','model','laporan','kategori'];
-
-  window.adminSection = function(name) {
-    adminSections.forEach(s => {
-      const el = document.getElementById(`admin-${s}`);
-      if (el) el.style.display = s === name ? 'block' : 'none';
-    });
-    document.querySelectorAll('.admin-nav-item').forEach(btn => {
-      btn.classList.remove('active');
-      btn.removeAttribute('aria-current');
-    });
-    event?.currentTarget?.classList.add('active');
-    event?.currentTarget?.setAttribute('aria-current','page');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  /* ── Live clock ─────────────────────────────────────────── */
-  function updateClock() {
-    const now = new Date();
-    const t = [now.getHours(), now.getMinutes(), now.getSeconds()]
-      .map(n => String(n).padStart(2,'0')).join(':');
-    const el = document.getElementById('live-clock');
-    if (el) el.textContent = t;
-  }
-  updateClock();
-  setInterval(updateClock, 1000);
-
-  /* ── Gem threshold ──────────────────────────────────────── */
-  window.updateThreshold = function(val) {
-    const v = (val / 100).toFixed(2);
-    const d = document.getElementById('threshold-display');
-    const l = document.getElementById('threshold-label');
-    if (d) d.textContent = v;
-    if (l) l.textContent = v;
-  };
-  window.applyThreshold = function() {
-    const val = document.getElementById('gem-threshold').value;
-    Toast.show(`Threshold Hidden Gem diperbarui ke ${(val/100).toFixed(2)} ✓`, 'success');
-  };
-
-  /* ── Run ML model ───────────────────────────────────────── */
-  window.runModel = function() {
-    const btn = document.getElementById('btn-run-model');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Berjalan...';
-    }
-    Toast.show('Model ML sedang berjalan...', 'default');
-    setTimeout(() => {
-      Toast.show('Model selesai! 1.240 gem & 10.420 rekomendasi diperbarui ✓', 'success');
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="ti ti-refresh"></i> Jalankan Model';
-      }
-    }, 3000);
-  };
-
-  /* ── Cat bar animation ──────────────────────────────────── */
-  const catObs = new IntersectionObserver(entries => {
-    entries.forEach(e => {
-      if (e.isIntersecting) {
-        const target = e.target.style.width;
-        e.target.style.width = '0';
-        setTimeout(() => { e.target.style.width = target; }, 100);
-        catObs.unobserve(e.target);
-      }
-    });
-  }, { threshold: 0.3 });
-  document.querySelectorAll('.cat-bar-fill').forEach(b => catObs.observe(b));
-
-  /* ── Stat card stagger ──────────────────────────────────── */
-  document.querySelectorAll('.stat-card').forEach((c, i) => {
-    c.style.opacity = '0';
-    c.style.transform = 'translateY(14px)';
-    c.style.transition = `opacity .36s ease ${i*.06}s, transform .36s ease ${i*.06}s`;
-    setTimeout(() => { c.style.opacity='1'; c.style.transform='translateY(0)'; }, 50+i*60);
-  });
-
-  /* ── Period buttons ─────────────────────────────────────── */
-  document.querySelectorAll('.admin-nav-item').forEach(btn => {
-    if (!btn.onclick) {
-      btn.addEventListener('click', function() {
-        document.querySelectorAll('.admin-nav-item').forEach(b => {
-          b.classList.remove('active');
-          b.removeAttribute('aria-current');
-        });
-        this.classList.add('active');
-        this.setAttribute('aria-current','page');
-      });
-    }
-  });
-
-});
-</script>
-{% endblock %}

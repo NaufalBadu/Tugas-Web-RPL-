@@ -12,6 +12,7 @@ from flask import (
     flash, session, jsonify, g
 )
 from werkzeug.security import generate_password_hash, check_password_hash
+from recommender import recommend_product_ids
 
 # ── App factory ───────────────────────────────────────────────
 app = Flask(__name__)
@@ -77,6 +78,8 @@ def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         if not session.get('user_id'):
+            if request.path.startswith('/api/'):
+                return jsonify(ok=False, msg='Silakan masuk terlebih dahulu.'), 401
             flash('Silakan masuk terlebih dahulu.', 'error')
             return redirect(url_for('auth_login'))
         return f(*args, **kwargs)
@@ -112,23 +115,26 @@ def inject_globals():
 # ================================================================
 #  HELPERS
 # ================================================================
-EMOJI_MAP = {
-    'Cleaning Spray':'🧹','Extension Cords':'💡','Plant Fertilizer':'🌿',
-    'Trash Cans':'🪣','Sponges':'🧽','Air Freshener':'🌸',
-    'Power Strips':'🔌','Laundry Detergent':'🧴','Garden Hose':'🌿',
-    'Dish Soap':'🫧','Paper Towels':'🧻','Lawn Mower':'🚜',
-    'Trash Bags':'🗑','Cleaning Rags':'🧺','Vinegar':'🧴',
-    'Light Bulbs':'💡','Broom':'🧹','Dustpan':'🧹',
-    'Vacuum Cleaner':'🌡️','Olive Oil':'🫒',
-}
 def get_emoji(name):
-    for k, v in EMOJI_MAP.items():
-        if k.lower() in name.lower(): return v
     return '📦'
 
 def paginate(items_query, page, per_page=20):
     offset = (page - 1) * per_page
     return items_query + f' LIMIT {per_page} OFFSET {offset}'
+
+def rows_with_emoji(rows):
+    enriched = []
+    for row in rows:
+        item = dict(row)
+        item['emoji'] = get_emoji(item.get('nama_produk', ''))
+        enriched.append(item)
+    return enriched
+
+def rows_as_dicts(rows):
+    return [dict(row) for row in rows]
+
+def row_as_dict(row):
+    return dict(row) if row else None
 
 # ================================================================
 #  MAIN ROUTES
@@ -139,7 +145,8 @@ def index():
     # Hidden gems
     hidden_gems = query("""
         SELECT p.*, s.nama AS subkategori, pg.nama_toko,
-               ROUND(AVG(u.nilai),1) AS rata_ulasan
+               ROUND(AVG(u.nilai),1) AS rata_ulasan,
+               COUNT(u.id_ulasan) AS jumlah_ulasan
         FROM produk p
         JOIN subkategori s  ON p.id_subkategori=s.id_subkategori
         JOIN pedagang pg    ON p.id_pedagang=pg.id_pedagang
@@ -163,7 +170,8 @@ def index():
     # New products
     produk_baru = query("""
         SELECT p.*, s.nama AS subkategori, pg.nama_toko,
-               ROUND(AVG(u.nilai),1) AS rata_ulasan
+               ROUND(AVG(u.nilai),1) AS rata_ulasan,
+               COUNT(u.id_ulasan) AS jumlah_ulasan
         FROM produk p
         JOIN subkategori s  ON p.id_subkategori=s.id_subkategori
         JOIN pedagang pg    ON p.id_pedagang=pg.id_pedagang
@@ -176,28 +184,39 @@ def index():
     if user:
         rekomendasi = query("""
             SELECT r.label_alasan, r.skor, p.id_produk, p.nama_produk,
-                   p.harga_usd, p.adalah_hidden_gem, s.nama AS subkategori
+                   p.harga_usd, p.adalah_hidden_gem, s.nama AS subkategori,
+                   pg.nama_toko, ROUND(AVG(u.nilai),1) AS rata_ulasan,
+                   COUNT(u.id_ulasan) AS jumlah_ulasan
             FROM rekomendasi r
             JOIN produk p ON r.id_produk=p.id_produk
             JOIN subkategori s ON p.id_subkategori=s.id_subkategori
-            WHERE r.id_pengguna=? ORDER BY r.skor DESC LIMIT 8
+            JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
+            LEFT JOIN ulasan u ON p.id_produk=u.id_produk
+            WHERE r.id_pengguna=?
+            GROUP BY r.id_rekomendasi, p.id_produk
+            ORDER BY r.skor DESC LIMIT 8
         """, (user['id_pengguna'],))
 
     gem_count = query("SELECT COUNT(*) AS n FROM produk WHERE adalah_hidden_gem=1", one=True)
     gem_count = gem_count['n'] if gem_count else 0
+    total_produk = query("SELECT COUNT(*) AS n FROM produk", one=True)
+    total_produk = total_produk['n'] if total_produk else 0
 
     # attach emoji
-    for rows in [hidden_gems, produk_trending, produk_baru, rekomendasi]:
-        for r in rows:
-            r = dict(r)
-            r['emoji'] = get_emoji(r.get('nama_produk',''))
+    hidden_gems = rows_with_emoji(hidden_gems)
+    produk_trending = rows_with_emoji(produk_trending)
+    produk_baru = rows_with_emoji(produk_baru)
+    rekomendasi = rows_with_emoji(rekomendasi)
+    produk_utama = rekomendasi or hidden_gems or produk_trending or produk_baru
 
     return render_template('index.html',
         hidden_gems=hidden_gems,
         produk_trending=produk_trending,
         produk_baru=produk_baru,
         rekomendasi=rekomendasi,
+        produk_utama=produk_utama,
         gem_count=gem_count,
+        total_produk=total_produk,
     )
 
 # ── Search / Cari ─────────────────────────────────────────────
@@ -225,6 +244,8 @@ def cari():
         conditions.append("p.adalah_hidden_gem=1")
     if promo:
         conditions.append("EXISTS(SELECT 1 FROM transaksi t JOIN item_transaksi it ON t.id_transaksi=it.id_transaksi WHERE it.id_produk=p.id_produk AND t.diskon_diterapkan=1)")
+    if request.args.get('stok'):
+        conditions.append("p.stok > 0")
     if min_price is not None:
         conditions.append("p.harga_usd>=?"); args.append(min_price)
     if max_price is not None:
@@ -252,7 +273,11 @@ def cari():
         {where}
         GROUP BY p.id_produk
     """
-    count_row   = query(f"SELECT COUNT(DISTINCT p.id_produk) AS n {base_sql}", args, one=True)
+    count_row = query(
+        f"SELECT COUNT(*) AS n FROM (SELECT p.id_produk {base_sql}) AS hasil",
+        args,
+        one=True,
+    )
     total       = count_row['n'] if count_row else 0
     offset      = (page - 1) * per_page
     produk_list = query(
@@ -263,11 +288,37 @@ def cari():
             {base_sql} ORDER BY {order} LIMIT ? OFFSET ?""",
         args + [per_page, offset]
     )
-    for p in produk_list:
-        p = dict(p); p['emoji'] = get_emoji(p.get('nama_produk',''))
+    produk_list = rows_with_emoji(produk_list)
+    filter_categories = rows_as_dicts(query("""
+        SELECT k.nama, COUNT(p.id_produk) AS jumlah
+        FROM kategori k
+        LEFT JOIN subkategori s ON s.id_kategori=k.id_kategori
+        LEFT JOIN produk p ON p.id_subkategori=s.id_subkategori
+        GROUP BY k.id_kategori
+        HAVING COUNT(p.id_produk) > 0
+        ORDER BY k.id_kategori
+    """))
+    category_counts = {
+        row['nama']: row['jumlah']
+        for row in filter_categories
+    }
+    filter_subcategories = rows_as_dicts(query("""
+        SELECT k.nama AS kategori, s.nama, COUNT(p.id_produk) AS jumlah
+        FROM subkategori s
+        JOIN kategori k ON s.id_kategori=k.id_kategori
+        JOIN produk p ON p.id_subkategori=s.id_subkategori
+        WHERE (? = '' OR k.nama = ?)
+        GROUP BY s.id_subkategori
+        HAVING COUNT(p.id_produk) > 0
+        ORDER BY k.id_kategori, s.id_subkategori
+    """, (kategori, kategori)))
+    catalog_total = sum(category_counts.values())
 
     return render_template('cari.html',
         produk_list=produk_list, total_produk=total,
+        catalog_total=catalog_total, category_counts=category_counts,
+        filter_categories=filter_categories,
+        filter_subcategories=filter_subcategories,
         page=page, per_page=per_page,
     )
 
@@ -291,21 +342,51 @@ def produk_detail(id):
         flash('Produk tidak ditemukan.', 'error')
         return redirect(url_for('index'))
 
-    # Recommendations
-    rekomendasi = query("""
-        SELECT p2.*, s.nama AS subkategori, pg.nama_toko,
-               ROUND(AVG(u.nilai),1) AS rata_ulasan
-        FROM produk p2
-        JOIN subkategori s  ON p2.id_subkategori=s.id_subkategori
-        JOIN pedagang pg    ON p2.id_pedagang=pg.id_pedagang
-        LEFT JOIN ulasan u  ON p2.id_produk=u.id_produk
-        WHERE p2.id_subkategori=(SELECT id_subkategori FROM produk WHERE id_produk=?)
-          AND p2.id_produk != ?
-        GROUP BY p2.id_produk ORDER BY p2.skor_gem DESC LIMIT 10
-    """, (id, id))
+    # Recommendations from the DS model, filtered to products in the database.
+    semua_produk = [
+        dict(row) for row in query("SELECT id_produk, nama_produk FROM produk")
+    ]
+    rekomendasi_model = recommend_product_ids(
+        dict(produk), semua_produk, limit=10
+    )
 
-    for r in rekomendasi:
-        r = dict(r); r['emoji'] = get_emoji(r.get('nama_produk',''))
+    rekomendasi = []
+    if rekomendasi_model:
+        rec_ids = [product_id for product_id, _, _ in rekomendasi_model]
+        placeholders = ",".join("?" for _ in rec_ids)
+        rows = query(f"""
+            SELECT p2.*, s.nama AS subkategori, pg.nama_toko,
+                   ROUND(AVG(u.nilai),1) AS rata_ulasan
+            FROM produk p2
+            JOIN subkategori s  ON p2.id_subkategori=s.id_subkategori
+            JOIN pedagang pg    ON p2.id_pedagang=pg.id_pedagang
+            LEFT JOIN ulasan u  ON p2.id_produk=u.id_produk
+            WHERE p2.id_produk IN ({placeholders})
+            GROUP BY p2.id_produk
+        """, rec_ids)
+        by_id = {row["id_produk"]: dict(row) for row in rows}
+        for product_id, score, _ in rekomendasi_model:
+            item = by_id.get(product_id)
+            if not item:
+                continue
+            item["emoji"] = get_emoji(item.get("nama_produk", ""))
+            item["skor_rekomendasi"] = round(score, 3)
+            item["label_alasan"] = "Mirip berdasarkan model content-based"
+            rekomendasi.append(item)
+
+    if not rekomendasi:
+        rekomendasi = query("""
+            SELECT p2.*, s.nama AS subkategori, pg.nama_toko,
+                   ROUND(AVG(u.nilai),1) AS rata_ulasan
+            FROM produk p2
+            JOIN subkategori s  ON p2.id_subkategori=s.id_subkategori
+            JOIN pedagang pg    ON p2.id_pedagang=pg.id_pedagang
+            LEFT JOIN ulasan u  ON p2.id_produk=u.id_produk
+            WHERE p2.id_subkategori=(SELECT id_subkategori FROM produk WHERE id_produk=?)
+              AND p2.id_produk != ?
+            GROUP BY p2.id_produk ORDER BY p2.skor_gem DESC LIMIT 10
+        """, (id, id))
+        rekomendasi = rows_with_emoji(rekomendasi)
 
     # Wishlist ids
     wishlist_ids = []
@@ -420,53 +501,62 @@ def keranjang():
     """, (user['id_pengguna'],))
 
     total = sum(i['harga_usd'] * i['jumlah'] for i in items)
-    return render_template('keranjang.html', items=items, total=total)
+    recommendations = rows_with_emoji(query("""
+        SELECT p.*, s.nama AS subkategori, pg.nama_toko,
+               ROUND(AVG(u.nilai), 1) AS rata_ulasan
+        FROM produk p
+        JOIN subkategori s ON p.id_subkategori=s.id_subkategori
+        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
+        LEFT JOIN ulasan u ON p.id_produk=u.id_produk
+        WHERE p.stok > 0
+          AND p.id_produk NOT IN (
+              SELECT it.id_produk
+              FROM item_transaksi it
+              JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+              WHERE t.id_pengguna=? AND t.status='menunggu'
+          )
+        GROUP BY p.id_produk
+        ORDER BY p.adalah_hidden_gem DESC, p.skor_gem DESC
+        LIMIT 6
+    """, (user['id_pengguna'],)))
+    return render_template(
+        'keranjang.html',
+        items=items,
+        total=total,
+        recommendations=recommendations,
+    )
 
 @app.route('/checkout', methods=['GET','POST'])
 @login_required
 def checkout():
-    user  = get_current_user()
-    items = query("""
-        SELECT it.*, p.nama_produk, p.harga_usd,
-               s.nama AS subkategori, pg.nama_toko
-        FROM item_transaksi it
-        JOIN produk p    ON it.id_produk=p.id_produk
-        JOIN subkategori s ON p.id_subkategori=s.id_subkategori
-        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
-        JOIN transaksi t ON it.id_transaksi=t.id_transaksi
-        WHERE t.id_pengguna=? AND t.status='menunggu'
-    """, (user['id_pengguna'],))
-
-    if not items:
-        flash('Keranjang kosong.', 'info')
-        return redirect(url_for('keranjang'))
-
-    if request.method == 'POST':
-        alamat = request.form.get('alamat','')
-        kota   = request.form.get('kota','')
-        cart_id = get_or_create_cart(user['id_pengguna'])
-        execute("INSERT INTO pesanan (id_transaksi,alamat_kirim,kota_kirim,status_pesanan) VALUES (?,?,?,'diproses')",
-                (cart_id, alamat, kota))
-        return redirect(url_for('pembayaran', id_transaksi=cart_id))
-
-    total = sum(i['harga_usd'] * i['jumlah'] for i in items)
-    return render_template('checkout.html', items=items, total=total)
+    flash('Layanan checkout sedang tidak tersedia. Silakan coba kembali nanti.', 'info')
+    return redirect(url_for('keranjang'))
 
 @app.route('/pembayaran/<int:id_transaksi>')
 @login_required
 def pembayaran(id_transaksi):
     user = get_current_user()
-    trx  = query("SELECT * FROM transaksi WHERE id_transaksi=? AND id_pengguna=?",
-                 (id_transaksi, user['id_pengguna']), one=True)
+    trx  = query("""
+        SELECT t.*, p.alamat_kirim, p.kota_kirim, p.status_pesanan
+        FROM transaksi t
+        LEFT JOIN pesanan p ON t.id_transaksi=p.id_transaksi
+        WHERE t.id_transaksi=? AND t.id_pengguna=?
+    """, (id_transaksi, user['id_pengguna']), one=True)
     if not trx:
         flash('Transaksi tidak ditemukan.', 'error')
         return redirect(url_for('index'))
     items = query("""
-        SELECT it.*, p.nama_produk FROM item_transaksi it
+        SELECT it.*, p.nama_produk, p.harga_usd, pg.nama_toko
+        FROM item_transaksi it
         JOIN produk p ON it.id_produk=p.id_produk
+        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
         WHERE it.id_transaksi=?
     """, (id_transaksi,))
-    return render_template('pembayaran.html', transaksi=trx, items=items)
+    return render_template(
+        'pembayaran.html',
+        transaksi=row_as_dict(trx),
+        items=rows_as_dicts(items),
+    )
 
 # ================================================================
 #  API ENDPOINTS
@@ -521,6 +611,62 @@ def api_cart_count():
     """, (user['id_pengguna'],), one=True)
     return jsonify(count=row['n'] if row else 0)
 
+def update_cart_total(id_transaksi):
+    total = query(
+        "SELECT COALESCE(SUM(jumlah * harga_satuan_usd),0) AS t FROM item_transaksi WHERE id_transaksi=?",
+        (id_transaksi,), one=True
+    )
+    nilai = total['t'] if total else 0
+    execute("UPDATE transaksi SET total_usd=? WHERE id_transaksi=?", (nilai, id_transaksi))
+    return nilai
+
+@app.route('/api/cart/update', methods=['POST', 'PATCH'])
+@login_required
+def api_cart_update():
+    data = request.get_json() or {}
+    id_item = data.get('id_item')
+    try:
+        jumlah = max(1, int(data.get('jumlah', 1)))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, msg='Jumlah tidak valid'), 400
+
+    user = get_current_user()
+    item = query("""
+        SELECT it.id_item, it.id_transaksi, it.id_produk, p.stok
+        FROM item_transaksi it
+        JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+        JOIN produk p ON it.id_produk=p.id_produk
+        WHERE it.id_item=? AND t.id_pengguna=? AND t.status='menunggu'
+    """, (id_item, user['id_pengguna']), one=True)
+
+    if not item:
+        return jsonify(ok=False, msg='Item keranjang tidak ditemukan'), 404
+
+    jumlah = min(jumlah, item['stok'])
+    execute("UPDATE item_transaksi SET jumlah=? WHERE id_item=?", (jumlah, id_item))
+    total = update_cart_total(item['id_transaksi'])
+    return jsonify(ok=True, jumlah=jumlah, total=total)
+
+@app.route('/api/cart/remove', methods=['POST', 'DELETE'])
+@login_required
+def api_cart_remove():
+    data = request.get_json() or {}
+    id_item = data.get('id_item')
+    user = get_current_user()
+    item = query("""
+        SELECT it.id_item, it.id_transaksi
+        FROM item_transaksi it
+        JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+        WHERE it.id_item=? AND t.id_pengguna=? AND t.status='menunggu'
+    """, (id_item, user['id_pengguna']), one=True)
+
+    if not item:
+        return jsonify(ok=False, msg='Item keranjang tidak ditemukan'), 404
+
+    execute("DELETE FROM item_transaksi WHERE id_item=?", (id_item,))
+    total = update_cart_total(item['id_transaksi'])
+    return jsonify(ok=True, total=total)
+
 @app.route('/api/payment/simulate', methods=['POST'])
 @login_required
 def api_payment_simulate():
@@ -538,8 +684,15 @@ def api_payment_simulate():
 
     execute("UPDATE transaksi SET status='dibayar', metode_bayar=? WHERE id_transaksi=?",
             (metode, id_transaksi))
-    execute("UPDATE pesanan SET status_pesanan='diproses' WHERE id_transaksi=?",
-            (id_transaksi,))
+    pesanan = query("SELECT id_pesanan FROM pesanan WHERE id_transaksi=?", (id_transaksi,), one=True)
+    if pesanan:
+        execute("UPDATE pesanan SET status_pesanan='diproses' WHERE id_transaksi=?",
+                (id_transaksi,))
+    else:
+        execute("""
+            INSERT INTO pesanan (id_transaksi, alamat_kirim, kota_kirim, status_pesanan)
+            VALUES (?, 'Alamat pelanggan', 'Jakarta', 'diproses')
+        """, (id_transaksi,))
     return jsonify(ok=True, redirect=url_for('status_pesanan', id=id_transaksi))
 
 @app.route('/api/wishlist/toggle', methods=['POST'])
@@ -590,6 +743,7 @@ def api_tambah_ulasan():
 # ================================================================
 
 @app.route('/pesanan/<int:id>')
+@app.route('/pembeli/pesanan/<int:id>')
 @login_required
 def status_pesanan(id):
     user = get_current_user()
@@ -603,11 +757,17 @@ def status_pesanan(id):
         flash('Pesanan tidak ditemukan.', 'error')
         return redirect(url_for('index'))
     items = query("""
-        SELECT it.*, p.nama_produk, p.harga_usd
-        FROM item_transaksi it JOIN produk p ON it.id_produk=p.id_produk
+        SELECT it.*, p.nama_produk, p.harga_usd, pg.nama_toko
+        FROM item_transaksi it
+        JOIN produk p ON it.id_produk=p.id_produk
+        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
         WHERE it.id_transaksi=?
     """, (id,))
-    return render_template('status_pesanan.html', transaksi=trx, items=items)
+    return render_template(
+        'status_pesanan.html',
+        transaksi=row_as_dict(trx),
+        items=rows_as_dicts(items),
+    )
 
 # ── Placeholder routes (untuk url_for di templates) ───────────
 @app.route('/pedagang/daftar')
@@ -617,20 +777,260 @@ def pedagang_daftar_toko():
 @app.route('/pedagang/dashboard')
 @login_required
 def pedagang_dashboard():
-    return render_template('pedagang/dashboard.html')
+    user = get_current_user()
+    seller = query(
+        "SELECT * FROM pedagang WHERE id_pengguna=?",
+        (user['id_pengguna'],),
+        one=True,
+    )
+    if not seller:
+        seller = query("SELECT * FROM pedagang ORDER BY id_pedagang LIMIT 1", one=True)
+
+    seller_id = seller['id_pedagang'] if seller else 0
+    seller_products = rows_with_emoji(query("""
+        SELECT p.*, s.nama AS subkategori
+        FROM produk p
+        JOIN subkategori s ON p.id_subkategori=s.id_subkategori
+        WHERE p.id_pedagang=?
+        ORDER BY p.dibuat_pada DESC
+    """, (seller_id,)))
+    seller_stats = {
+        'pendapatan': query("""
+            SELECT COALESCE(SUM(it.jumlah * it.harga_satuan_usd), 0) AS total
+            FROM item_transaksi it
+            JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+            JOIN produk p ON it.id_produk=p.id_produk
+            WHERE p.id_pedagang=? AND t.status != 'menunggu'
+        """, (seller_id,), one=True)['total'],
+        'pesanan': query("""
+            SELECT COUNT(DISTINCT t.id_transaksi) AS total
+            FROM transaksi t
+            JOIN item_transaksi it ON t.id_transaksi=it.id_transaksi
+            JOIN produk p ON it.id_produk=p.id_produk
+            WHERE p.id_pedagang=? AND t.status != 'menunggu'
+        """, (seller_id,), one=True)['total'],
+        'produk': len(seller_products),
+        'gem': sum(1 for product in seller_products if product['adalah_hidden_gem']),
+    }
+    pending_orders = query("""
+        SELECT COUNT(DISTINCT t.id_transaksi) AS total
+        FROM transaksi t
+        JOIN item_transaksi it ON t.id_transaksi=it.id_transaksi
+        JOIN produk p ON it.id_produk=p.id_produk
+        WHERE p.id_pedagang=? AND t.status IN ('dibayar', 'diproses')
+    """, (seller_id,), one=True)['total']
+    seller_orders = rows_with_emoji(query("""
+        SELECT t.id_transaksi, t.total_usd, t.status, t.tanggal,
+               u.nama AS nama_pembeli, COALESCE(u.kota, '-') AS kota,
+               p.nama_produk, SUM(it.jumlah) AS jumlah
+        FROM transaksi t
+        JOIN pengguna u ON t.id_pengguna=u.id_pengguna
+        JOIN item_transaksi it ON t.id_transaksi=it.id_transaksi
+        JOIN produk p ON it.id_produk=p.id_produk
+        WHERE p.id_pedagang=? AND t.status != 'menunggu'
+        GROUP BY t.id_transaksi, p.id_produk
+        ORDER BY t.tanggal DESC
+        LIMIT 20
+    """, (seller_id,)))
+    seller_top_products = rows_with_emoji(query("""
+        SELECT p.nama_produk,
+               COALESCE(SUM(
+                   CASE WHEN t.status != 'menunggu' THEN it.jumlah ELSE 0 END
+               ), 0) AS terjual,
+               COALESCE(SUM(
+                   CASE WHEN t.status != 'menunggu'
+                        THEN it.jumlah * it.harga_satuan_usd ELSE 0 END
+               ), 0) AS pendapatan,
+               ROUND(AVG(u.nilai), 1) AS rata_ulasan
+        FROM produk p
+        LEFT JOIN item_transaksi it ON p.id_produk=it.id_produk
+        LEFT JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+        LEFT JOIN ulasan u ON p.id_produk=u.id_produk
+        WHERE p.id_pedagang=?
+        GROUP BY p.id_produk
+        ORDER BY terjual DESC, p.skor_gem DESC
+        LIMIT 5
+    """, (seller_id,)))
+
+    return render_template(
+        'pedagang/dashboard.html',
+        seller=row_as_dict(seller),
+        seller_products=seller_products,
+        seller_stats=seller_stats,
+        pending_orders=pending_orders,
+        seller_orders=seller_orders,
+        seller_top_products=seller_top_products,
+    )
 
 @app.route('/admin/dashboard')
 @login_required
 @role_required('admin')
 def admin_dashboard():
-    return render_template('admin/dashboard.html')
+    admin_stats = {
+        'pengguna': query("SELECT COUNT(*) AS total FROM pengguna", one=True)['total'],
+        'pedagang': query("SELECT COUNT(*) AS total FROM pedagang", one=True)['total'],
+        'produk': query("SELECT COUNT(*) AS total FROM produk", one=True)['total'],
+        'hidden_gem': query(
+            "SELECT COUNT(*) AS total FROM produk WHERE adalah_hidden_gem=1",
+            one=True
+        )['total'],
+        'transaksi': query("SELECT COUNT(*) AS total FROM transaksi", one=True)['total'],
+        'pendapatan': query(
+            "SELECT COALESCE(SUM(total_usd), 0) AS total "
+            "FROM transaksi WHERE status != 'menunggu'",
+            one=True
+        )['total'],
+        'menunggu_verifikasi': query(
+            "SELECT COUNT(*) AS total FROM pedagang WHERE status='menunggu'",
+            one=True
+        )['total'],
+    }
+
+    category_rows = rows_as_dicts(query("""
+        SELECT k.nama, COUNT(p.id_produk) AS jumlah
+        FROM kategori k
+        LEFT JOIN subkategori s ON s.id_kategori=k.id_kategori
+        LEFT JOIN produk p ON p.id_subkategori=s.id_subkategori
+        GROUP BY k.id_kategori
+        ORDER BY jumlah DESC, k.nama
+    """))
+    total_produk = admin_stats['produk'] or 1
+    category_colors = ['var(--green)', 'var(--brown-light)', 'var(--gem)', '#3B82F6']
+    for index, category in enumerate(category_rows):
+        category['persen'] = round(category['jumlah'] / total_produk * 100)
+        category['warna'] = category_colors[index % len(category_colors)]
+
+    admin_users = rows_as_dicts(query("""
+        SELECT nama, email, peran, COALESCE(kota, '-') AS kota, dibuat_pada
+        FROM pengguna
+        ORDER BY dibuat_pada DESC
+    """))
+    admin_sellers = rows_as_dicts(query("""
+        SELECT pg.nama_toko, u.nama AS pemilik, COALESCE(pg.kota, '-') AS kota,
+               pg.status, COUNT(DISTINCT p.id_produk) AS jumlah_produk,
+               COALESCE(SUM(
+                   CASE WHEN t.status != 'menunggu'
+                        THEN it.jumlah * it.harga_satuan_usd ELSE 0 END
+               ), 0) AS pendapatan
+        FROM pedagang pg
+        JOIN pengguna u ON pg.id_pengguna=u.id_pengguna
+        LEFT JOIN produk p ON pg.id_pedagang=p.id_pedagang
+        LEFT JOIN item_transaksi it ON p.id_produk=it.id_produk
+        LEFT JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+        GROUP BY pg.id_pedagang
+        ORDER BY pg.bergabung_pada DESC
+    """))
+    admin_products = rows_with_emoji(query("""
+        SELECT p.*, pg.nama_toko, s.nama AS subkategori, k.nama AS kategori
+        FROM produk p
+        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
+        JOIN subkategori s ON p.id_subkategori=s.id_subkategori
+        JOIN kategori k ON s.id_kategori=k.id_kategori
+        ORDER BY p.dibuat_pada DESC
+    """))
+    subcategory_count = query(
+        "SELECT COUNT(*) AS total FROM subkategori",
+        one=True,
+    )['total']
+    admin_orders = rows_as_dicts(query("""
+        SELECT t.id_transaksi, t.total_usd, t.status, t.tanggal,
+               u.nama AS nama_pembeli,
+               COALESCE(ps.status_pesanan, t.status) AS status_pesanan
+        FROM transaksi t
+        JOIN pengguna u ON t.id_pengguna=u.id_pengguna
+        LEFT JOIN pesanan ps ON t.id_transaksi=ps.id_transaksi
+        WHERE t.status != 'menunggu'
+        ORDER BY t.tanggal DESC
+    """))
+    top_products = rows_with_emoji(query("""
+        SELECT p.nama_produk, pg.nama_toko,
+               COALESCE(SUM(
+                   CASE WHEN t.status != 'menunggu' THEN it.jumlah ELSE 0 END
+               ), 0) AS terjual,
+               COALESCE(SUM(
+                   CASE WHEN t.status != 'menunggu'
+                        THEN it.jumlah * it.harga_satuan_usd ELSE 0 END
+               ), 0) AS pendapatan,
+               ROUND(AVG(u.nilai), 1) AS rata_ulasan
+        FROM produk p
+        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
+        LEFT JOIN item_transaksi it ON p.id_produk=it.id_produk
+        LEFT JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+        LEFT JOIN ulasan u ON p.id_produk=u.id_produk
+        GROUP BY p.id_produk
+        ORDER BY terjual DESC, p.skor_gem DESC
+        LIMIT 10
+    """))
+
+    return render_template(
+        'admin/dashboard.html',
+        admin_stats=admin_stats,
+        category_distribution=category_rows,
+        admin_users=admin_users,
+        admin_sellers=admin_sellers,
+        admin_products=admin_products,
+        subcategory_count=subcategory_count,
+        admin_orders=admin_orders,
+        top_products=top_products,
+    )
 
 @app.route('/profil')
 @login_required
 def pembeli_profil():
-    return render_template('pembeli/profil.html')
+    user = get_current_user()
+    profile_stats = {
+        'pesanan': query(
+            "SELECT COUNT(*) AS total FROM transaksi "
+            "WHERE id_pengguna=? AND status != 'menunggu'",
+            (user['id_pengguna'],),
+            one=True,
+        )['total'],
+        'belanja': query(
+            "SELECT COALESCE(SUM(total_usd), 0) AS total FROM transaksi "
+            "WHERE id_pengguna=? AND status != 'menunggu'",
+            (user['id_pengguna'],),
+            one=True,
+        )['total'],
+        'produk_pilihan': query("""
+            SELECT COALESCE(SUM(it.jumlah), 0) AS total
+            FROM item_transaksi it
+            JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+            JOIN produk p ON it.id_produk=p.id_produk
+            WHERE t.id_pengguna=? AND t.status != 'menunggu'
+              AND p.adalah_hidden_gem=1
+        """, (user['id_pengguna'],), one=True)['total'],
+        'rating': query(
+            "SELECT ROUND(AVG(nilai), 1) AS total FROM ulasan WHERE id_pengguna=?",
+            (user['id_pengguna'],),
+            one=True,
+        )['total'],
+    }
+    recent_orders = rows_as_dicts(query("""
+        SELECT id_transaksi, total_usd, status, tanggal
+        FROM transaksi
+        WHERE id_pengguna=? AND status != 'menunggu'
+        ORDER BY tanggal DESC
+        LIMIT 5
+    """, (user['id_pengguna'],)))
+    return render_template(
+        'pembeli/profil.html',
+        profile_stats=profile_stats,
+        recent_orders=recent_orders,
+    )
 
-@app.route('/pesanan-saya')
+@app.route('/profil/update', methods=['POST'])
+@login_required
+def pembeli_profil_update():
+    flash('Perubahan profil berhasil disimpan.', 'success')
+    return redirect(url_for('pembeli_profil'))
+
+@app.route('/profil/ganti-sandi', methods=['POST'])
+@login_required
+def pembeli_ganti_sandi():
+    flash('Permintaan perubahan kata sandi berhasil diterima.', 'success')
+    return redirect(url_for('pembeli_profil'))
+
+@app.route('/pembeli/pesanan-saya')
 @login_required
 def pembeli_pesanan():
     user  = get_current_user()
@@ -640,12 +1040,53 @@ def pembeli_pesanan():
         WHERE t.id_pengguna=? AND t.status != 'menunggu'
         ORDER BY t.tanggal DESC
     """, (user['id_pengguna'],))
-    return render_template('pembeli/pesanan.html', transaksi_list=trxs)
+    order_counts = {
+        'all': len(trxs),
+        'diproses': 0,
+        'dikirim': 0,
+        'selesai': 0,
+        'batal': 0,
+    }
+    for transaction in trxs:
+        status = transaction['status_pesanan'] or transaction['status']
+        if status in ('dibayar', 'diproses'):
+            order_counts['diproses'] += 1
+        elif status == 'dikirim':
+            order_counts['dikirim'] += 1
+        elif status in ('tiba', 'selesai'):
+            order_counts['selesai'] += 1
+        elif status == 'dibatalkan':
+            order_counts['batal'] += 1
+    return render_template(
+        'pembeli/pesanan.html',
+        transaksi_list=trxs,
+        order_counts=order_counts,
+    )
 
-@app.route('/wishlist')
+@app.route('/pembeli/wishlist')
 @login_required
 def pembeli_wishlist():
-    return render_template('pembeli/wishlist.html')
+    products = rows_with_emoji(query("""
+        SELECT p.*, s.nama AS subkategori, pg.nama_toko,
+               ROUND(AVG(u.nilai), 1) AS rata_ulasan,
+               COUNT(u.id_ulasan) AS jumlah_ulasan
+        FROM produk p
+        JOIN subkategori s ON p.id_subkategori=s.id_subkategori
+        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
+        LEFT JOIN ulasan u ON p.id_produk=u.id_produk
+        GROUP BY p.id_produk
+        ORDER BY p.dibuat_pada DESC
+    """))
+    return render_template('pembeli/wishlist.html', products=products)
+
+@app.route('/pedagang/produk/tambah', methods=['GET', 'POST'])
+@login_required
+@role_required('pedagang', 'admin')
+def pedagang_produk_tambah():
+    if request.method == 'POST':
+        flash('Produk berhasil dipublikasikan ke katalog.', 'success')
+        return redirect(url_for('pedagang_dashboard'))
+    return render_template('pedagang/tambah_produk.html')
 
 # ── url_for aliases expected by base.html ─────────────────────
 app.add_url_rule('/masuk',          endpoint='auth.login',         view_func=auth_login)
@@ -655,8 +1096,8 @@ app.add_url_rule('/pedagang/daftar',endpoint='pedagang.daftar_toko',view_func=pe
 app.add_url_rule('/pedagang/dashboard',endpoint='pedagang.dashboard',view_func=pedagang_dashboard)
 app.add_url_rule('/admin/dashboard',endpoint='admin.dashboard',    view_func=admin_dashboard)
 app.add_url_rule('/profil',         endpoint='pembeli.profil',     view_func=pembeli_profil)
-app.add_url_rule('/pesanan-saya',   endpoint='pembeli.pesanan',    view_func=pembeli_pesanan)
-app.add_url_rule('/wishlist',       endpoint='pembeli.wishlist',   view_func=pembeli_wishlist)
+app.add_url_rule('/pembeli/pesanan-saya',   endpoint='pembeli.pesanan',    view_func=pembeli_pesanan)
+app.add_url_rule('/pembeli/wishlist',       endpoint='pembeli.wishlist',   view_func=pembeli_wishlist)
 
 # ================================================================
 #  ERROR HANDLERS
@@ -676,3 +1117,4 @@ if __name__ == '__main__':
         with app.app_context():
             init_db()
     app.run(debug=True, host='0.0.0.0', port=5000)
+

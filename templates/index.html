@@ -1,85 +1,185 @@
 {% extends "base.html" %}
 
-{% block title %}
-Beranda
-{% endblock %}
+{% block title %}Beranda{% endblock %}
+
+{% block extra_css %}{% endblock %}
 
 {% block content %}
+{% macro product_card(p, label='') %}
+<article class="product-card home-product-card {% if p.adalah_hidden_gem %}is-gem{% endif %}"
+         data-href="{{ url_for('produk_detail', id=p.id_produk) }}">
+  <div class="product-card-img">
+    <div class="product-card-img-placeholder" aria-hidden="true">
+      📦
+    </div>
+    <div class="product-card-badges">
+      {% if label %}<span class="badge badge-new">{{ label }}</span>{% endif %}
+      {% if p.adalah_hidden_gem %}<span class="badge badge-gem">✦ Gem</span>{% endif %}
+    </div>
+    <button class="product-card-wish" data-wish="{{ p.id_produk }}" aria-label="Tambah {{ p.nama_produk }} ke wishlist">
+      <i class="ti ti-heart" aria-hidden="true"></i>
+    </button>
+  </div>
 
-<section class="hero">
+  <div class="product-card-body">
+    <div class="product-card-name">{{ p.nama_produk }}</div>
+    <div class="product-card-sub">{{ p.nama_toko }} · {{ p.subkategori }}</div>
+    <div class="home-card-bottom">
+      <div>
+        <div class="product-card-price">${{ '%.2f'|format(p.harga_usd) }}</div>
+        <div class="home-card-rating">
+          <i class="ti ti-star-filled" aria-hidden="true"></i>
+          {{ '%.1f'|format(p.rata_ulasan or 4.5) }}
+          {% if p.jumlah_ulasan %}<span>({{ p.jumlah_ulasan }})</span>{% endif %}
+        </div>
+      </div>
+      <button class="home-card-add" data-add-cart="{{ p.id_produk }}" aria-label="Tambah {{ p.nama_produk }} ke keranjang">
+        <i class="ti ti-plus" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+</article>
+{% endmacro %}
+
+{% set hero_products = produk_utama if produk_utama else [] %}
+
+<section class="hero home-hero">
   <div class="hero-inner">
-
     <div class="hero-text">
       <div class="hero-eyebrow">
         Marketplace UMKM Indonesia
       </div>
 
       <h1>
-        Temukan <em>Perabot Rumah</em>
-        Terbaik dari UMKM Lokal
+        Temukan <em>Produk Rumah</em>
+        Pilihan UMKM Indonesia
       </h1>
 
       <p>
-        Belanja produk berkualitas dari pengusaha lokal Indonesia.
-        Dukung UMKM dan temukan produk unik untuk rumah Anda.
+        Lengkapi kebutuhan rumah dengan produk pilihan dari pelaku UMKM lokal.
+        Temukan koleksi unggulan, produk terbaru, dan penawaran menarik setiap hari.
       </p>
 
       <div class="hero-actions">
-        <a href="#" class="btn btn-primary">
+        <a href="{{ url_for('cari') }}" class="btn btn-primary">
+          <i class="ti ti-shopping-bag" aria-hidden="true"></i>
           Mulai Belanja
         </a>
 
-        <a href="#" class="btn btn-outline">
-          Jelajahi Produk
+        <a href="{{ url_for('cari', hidden_gem=1) }}" class="btn btn-outline">
+          <i class="ti ti-sparkles" aria-hidden="true"></i>
+          Hidden Gem
         </a>
       </div>
     </div>
 
-    <div class="hero-card">
-      <div class="hero-card-num">500+</div>
-      <div class="hero-card-label">Produk UMKM</div>
+    <div class="home-hero-panel" aria-label="Ringkasan produk">
+      <div class="home-stat-card">
+        <strong>{{ total_produk or 0 }}</strong>
+        <span>Produk tersedia</span>
+      </div>
+      <div class="home-stat-card">
+        <strong>{{ gem_count or 0 }}</strong>
+        <span>Hidden gem aktif</span>
+      </div>
+      {% if hero_products %}
+      {% set hero_product = hero_products[0] %}
+      <a class="home-feature-card" href="{{ url_for('produk_detail', id=hero_product.id_produk) }}">
+        <div class="home-feature-emoji" aria-hidden="true">📦</div>
+        <div class="home-feature-meta">
+          <span>Produk pilihan</span>
+          <strong>{{ hero_product.nama_produk }}</strong>
+          <small>{{ hero_product.nama_toko }} · ${{ '%.2f'|format(hero_product.harga_usd) }}</small>
+        </div>
+      </a>
+      {% endif %}
     </div>
-
   </div>
 </section>
 
 <section class="section">
   <div class="section-header">
-    <h2 class="section-title">
-      Produk Pilihan
-    </h2>
-  </div>
-
-  <div class="products-grid">
-
-    {% for i in range(8) %}
-    <div class="product-card">
-
-      <div class="product-card-img">
-        <div class="product-card-img-placeholder">
-          🏠
-        </div>
-      </div>
-
-      <div class="product-card-body">
-
-        <div class="product-card-name">
-          Kursi Kayu Minimalis Premium
-        </div>
-
-        <div class="product-card-sub">
-          UMKM Yogyakarta
-        </div>
-
-        <div class="product-card-price">
-          Rp250.000
-        </div>
-
-      </div>
+    <div>
+      <h2 class="section-title">
+        <i class="ti ti-layout-grid" aria-hidden="true"></i>
+        Pilihan untuk Rumahmu
+      </h2>
+      <p class="home-section-lead">
+        Produk berkualitas dari toko lokal yang siap melengkapi kebutuhan sehari-hari.
+      </p>
     </div>
-    {% endfor %}
-
+    <a href="{{ url_for('cari') }}" class="btn btn-outline btn-sm">
+      Lihat semua
+      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+    </a>
   </div>
+
+  {% if produk_utama %}
+  <div class="products-grid" role="list" aria-label="Produk pilihan">
+    {% for p in produk_utama %}
+      {{ product_card(p, 'Pilihan') }}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="home-empty">
+    <h3>Katalog sedang diperbarui</h3>
+    <p>Produk pilihan terbaru akan segera tersedia. Jelajahi kategori lain untuk menemukan kebutuhanmu.</p>
+    <a href="{{ url_for('cari') }}" class="btn btn-primary">Jelajahi katalog</a>
+  </div>
+  {% endif %}
 </section>
 
+{% if hidden_gems %}
+<section class="section section-sm">
+  <div class="section-header">
+    <div>
+      <h2 class="section-title">
+        <i class="ti ti-sparkles icon-gem" aria-hidden="true"></i>
+        Hidden Gem
+      </h2>
+      <p class="home-section-lead">
+        Produk lokal menarik yang layak mendapat lebih banyak perhatian.
+      </p>
+    </div>
+    <a href="{{ url_for('cari', hidden_gem=1) }}" class="btn btn-ghost btn-sm">
+      Jelajahi
+      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+    </a>
+  </div>
+
+  <div class="products-grid" role="list" aria-label="Produk hidden gem">
+    {% for p in hidden_gems[:8] %}
+      {{ product_card(p, 'Gem') }}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if produk_baru %}
+<section class="section">
+  <div class="section-header">
+    <div>
+      <h2 class="section-title">
+        <i class="ti ti-clock" aria-hidden="true"></i>
+        Produk Terbaru
+      </h2>
+      <p class="home-section-lead">
+        Barang terbaru yang masuk ke katalog rumahkita.id.
+      </p>
+    </div>
+    <a href="{{ url_for('cari', sort='terbaru') }}" class="btn btn-ghost btn-sm">
+      Lihat terbaru
+      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+    </a>
+  </div>
+
+  <div class="products-grid" role="list" aria-label="Produk terbaru">
+    {% for p in produk_baru %}
+      {{ product_card(p, 'Baru') }}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% endblock %}
+

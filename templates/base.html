@@ -6,36 +6,30 @@
   <meta name="description" content="{% block meta_desc %}rumahkita.id — Marketplace produk UMKM perabotan rumah tangga terpercaya dengan sistem rekomendasi cerdas.{% endblock %}" />
   <title>{% block title %}rumahkita.id{% endblock %} — Marketplace UMKM Perabotan Rumah</title>
 
-  <!-- Favicon (inline SVG as data URI) -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>" />
 
-  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
 
-  <!-- Tabler Icons -->
+
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" />
 
-  <!-- Main CSS -->
+ 
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 
   {% block extra_css %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  <div class="page-sticky-region">
 
-  <!-- ═══════════════════════════════════════════════════════
-       NAVBAR
-  ════════════════════════════════════════════════════════ -->
   {% if not hide_navbar %}
   <nav class="navbar" role="navigation" aria-label="Navigasi utama">
 
-    <!-- Logo -->
     <a href="{{ url_for('index') }}" class="nav-logo" aria-label="rumahkita.id — halaman utama">
       rumah<span>kita</span>.id<span class="nav-logo-dot" aria-hidden="true"></span>
     </a>
 
-    <!-- Search -->
     <form class="nav-search" action="{{ url_for('cari') }}" method="GET" role="search">
       <i class="ti ti-search nav-search-icon" aria-hidden="true"></i>
       <input
@@ -49,7 +43,6 @@
       />
     </form>
 
-    <!-- Right actions -->
     <div class="nav-actions">
 
       {% if current_user and current_user.peran == 'pedagang' %}
@@ -63,11 +56,9 @@
       {% endif %}
 
       {% if not current_user %}
-        <!-- Guest -->
         <a href="{{ url_for('auth.login') }}" class="nav-link">Masuk</a>
         <a href="{{ url_for('auth.daftar') }}" class="btn-nav">Daftar</a>
       {% else %}
-        <!-- Cart -->
         <a href="{{ url_for('keranjang') }}" class="nav-cart-btn" aria-label="Keranjang belanja">
           <i class="ti ti-shopping-bag" aria-hidden="true"></i>
           {% if cart_count and cart_count > 0 %}
@@ -75,7 +66,6 @@
           {% endif %}
         </a>
 
-        <!-- User dropdown -->
         <div class="nav-dropdown-wrap">
           <button
             class="nav-user-btn"
@@ -119,9 +109,6 @@
   </nav>
   {% endif %}
 
-  <!-- ═══════════════════════════════════════════════════════
-       FLASH MESSAGES
-  ════════════════════════════════════════════════════════ -->
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
       <div class="flash-messages" role="alert" aria-live="polite">
@@ -138,16 +125,11 @@
     {% endif %}
   {% endwith %}
 
-  <!-- ═══════════════════════════════════════════════════════
-       MAIN CONTENT
-  ════════════════════════════════════════════════════════ -->
   <main id="main-content">
     {% block content %}{% endblock %}
   </main>
+  </div>
 
-  <!-- ═══════════════════════════════════════════════════════
-       FOOTER
-  ════════════════════════════════════════════════════════ -->
   {% if not hide_footer %}
   <footer class="footer" role="contentinfo">
     <div class="footer-grid">
@@ -186,14 +168,8 @@
   </footer>
   {% endif %}
 
-  <!-- ═══════════════════════════════════════════════════════
-       TOAST CONTAINER
-  ════════════════════════════════════════════════════════ -->
   <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- ═══════════════════════════════════════════════════════
-       SCRIPTS
-  ════════════════════════════════════════════════════════ -->
   <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
   {% block extra_js %}{% endblock %}
 

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Wishlist Saya{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="wishlist-page">
+  <h1>Wishlist Saya</h1>
+  <p>Produk yang kamu simpan untuk dibeli nanti</p>
+
+  <div class="wishlist-hd">
+    <span class="wishlist-count" id="wl-count">0 produk tersimpan</span>
+    <div class="wl-filter-bar">
+      <select class="wl-sort" aria-label="Urutkan wishlist">
+        <option>Terbaru ditambahkan</option>
+        <option>Harga terendah</option>
+        <option>Rating tertinggi</option>
+        <option>Hidden Gem dulu</option>
+      </select>
+      <button class="wl-bulk-btn" onclick="addAllToCart()" aria-label="Tambah semua ke keranjang">
+        <i class="ti ti-shopping-bag" aria-hidden="true"></i> Tambah Semua ke Keranjang
+      </button>
+    </div>
+  </div>
+
+  <div class="wishlist-grid" id="wishlist-grid" role="list" aria-label="Daftar wishlist">
+    {% for product in products %}
+    <div class="wl-card hidden" id="wl-{{ product.id_produk }}" role="listitem"
+         data-id="{{ product.id_produk }}" data-price="{{ product.harga_usd }}">
+      <div class="wl-img" onclick="window.location.href='{{ url_for('produk_detail', id=product.id_produk) }}'"
+           aria-label="{{ product.nama_produk }}">
+        <div style="font-size:60px" aria-hidden="true">📦</div>
+        <div class="wl-badges">
+          {% if product.adalah_hidden_gem %}<span class="badge badge-gem">✦ Hidden Gem</span>{% endif %}
+        </div>
+        <button class="wl-remove" onclick="removeWishlist({{ product.id_produk }}, event)"
+                aria-label="Hapus {{ product.nama_produk }} dari wishlist">
+          <i class="ti ti-heart-off" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="wl-body">
+        <div class="wl-store">{{ product.nama_toko }}</div>
+        <div class="wl-name" onclick="window.location.href='{{ url_for('produk_detail', id=product.id_produk) }}'"
+             style="cursor:pointer">{{ product.nama_produk }}</div>
+        <div class="wl-sub">{{ product.subkategori }}</div>
+        <div class="wl-price">${{ '%.2f'|format(product.harga_usd) }}</div>
+        <div class="wl-rating">
+          <i class="ti ti-star-filled" aria-hidden="true"></i>
+          {{ '%.1f'|format(product.rata_ulasan or 0) }}
+          <span>({{ product.jumlah_ulasan }} ulasan)</span>
+        </div>
+        <div class="wl-actions">
+          <button class="wl-btn primary" data-add-cart="{{ product.id_produk }}" aria-label="Tambah ke keranjang">
+            <i class="ti ti-shopping-bag" aria-hidden="true"></i> Keranjang
+          </button>
+          <button class="wl-btn" onclick="window.location.href='{{ url_for('produk_detail', id=product.id_produk) }}'"
+                  aria-label="Lihat detail produk">
+            <i class="ti ti-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="empty-state hidden" id="wl-empty">
+    <div class="empty-state-icon">💝</div>
+    <h3>Wishlist kamu masih kosong</h3>
+    <p>Simpan produk favoritmu agar mudah ditemukan lagi nanti</p>
+    <a href="{{ url_for('cari') }}" class="btn btn-primary">
+      <i class="ti ti-search"></i> Temukan Produk
+    </a>
+    <div style="margin-top:14px">
+      <a href="{{ url_for('cari', hidden_gem=1) }}" style="font-size:13.5px;color:var(--text-muted)">
+        Atau lihat Hidden Gem hari ini →
+      </a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}{% endblock %}
+
