@@ -480,6 +480,7 @@
         <div class="data-card-hd"><h3>Informasi Produk</h3></div>
         <div class="data-card-body" style="padding:20px">
           <form method="POST" action="/pedagang/produk/tambah" id="form-tambah" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
               <div class="form-group" style="margin-bottom:0">
                 <label class="form-label" style="font-size:12.5px;font-weight:500;color:var(--text-muted);margin-bottom:5px;display:block">Nama Produk <span style="color:var(--red)">*</span></label>

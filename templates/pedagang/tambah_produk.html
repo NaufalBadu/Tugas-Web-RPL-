@@ -41,6 +41,7 @@
     <div>
       <form method="POST" action="/pedagang/produk/tambah"
             id="form-tambah" novalidate enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <!-- 1. Info Produk -->
         <div class="form-card">

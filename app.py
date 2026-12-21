@@ -3,7 +3,8 @@ app.py — rumahkita.id
 Flask backbone: routes, auth, API endpoints, blueprint registration
 """
 
-import os, sqlite3, json
+import os, sqlite3, json, secrets
+from urllib.parse import urlsplit
 from functools import wraps
 from datetime import datetime, timedelta
 
@@ -16,7 +17,10 @@ from recommender import recommend_product_ids
 
 # ── App factory ───────────────────────────────────────────────
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'rumahkita-dev-secret-2025')
+# Tanpa SECRET_KEY di environment, kunci acak dibuat tiap kali server dijalankan
+# (pengguna harus login ulang setelah server restart).
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['DATABASE'] = os.path.join(app.root_path, 'rumahku.db')
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 
@@ -65,6 +69,39 @@ def init_db():
 def init_db_command():
     init_db()
     print('Database siap.')
+
+# ================================================================
+#  CSRF
+# ================================================================
+def csrf_token():
+    if '_csrf' not in session:
+        session['_csrf'] = secrets.token_urlsafe(32)
+    return session['_csrf']
+
+app.jinja_env.globals['csrf_token'] = csrf_token
+
+@app.before_request
+def periksa_csrf():
+    if request.method not in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        return
+    kirim = request.headers.get('X-CSRF-Token') or request.form.get('csrf_token', '')
+    asli  = session.get('_csrf', '')
+    if asli and secrets.compare_digest(kirim.encode(), asli.encode()):
+        return
+    pesan = 'Sesi formulir tidak valid. Muat ulang halaman lalu coba lagi.'
+    if request.path.startswith('/api/'):
+        return jsonify(ok=False, msg=pesan), 400
+    flash(pesan, 'error')
+    return redirect(request.path)
+
+def url_aman(tujuan):
+    """Hanya izinkan pengalihan ke halaman di situs ini."""
+    if not tujuan or not tujuan.startswith('/') or tujuan.startswith('//'):
+        return False
+    if '\\' in tujuan or any(ord(c) < 32 for c in tujuan):
+        return False
+    bagian = urlsplit(tujuan)
+    return not bagian.scheme and not bagian.netloc
 
 # ================================================================
 #  AUTH HELPERS
@@ -417,11 +454,12 @@ def auth_login():
         ingat     = request.form.get('ingat_saya')
         user = query("SELECT * FROM pengguna WHERE email=?", (email,), one=True)
         if user and check_password_hash(user['kata_sandi'], password):
+            session.clear()
             session.permanent = bool(ingat)
             session['user_id'] = user['id_pengguna']
             flash(f'Selamat datang kembali, {user["nama"]}! 👋', 'success')
-            nxt = request.args.get('next', url_for('index'))
-            return redirect(nxt)
+            nxt = request.args.get('next')
+            return redirect(nxt if url_aman(nxt) else url_for('index'))
         flash('Email atau kata sandi salah.', 'error')
     return render_template('auth/login.html')
 
@@ -438,7 +476,9 @@ def auth_daftar():
         kota      = request.form.get('kota','')
 
         # Validasi
-        if len(nama) < 2:
+        if peran not in ('pembeli', 'pedagang'):
+            flash('Peran tidak valid.', 'error')
+        elif len(nama) < 2:
             flash('Nama terlalu pendek.', 'error')
         elif len(password) < 8:
             flash('Kata sandi minimal 8 karakter.', 'error')
@@ -776,6 +816,7 @@ def pedagang_daftar_toko():
 
 @app.route('/pedagang/dashboard')
 @login_required
+@role_required('pedagang', 'admin')
 def pedagang_dashboard():
     user = get_current_user()
     seller = query(
@@ -784,9 +825,12 @@ def pedagang_dashboard():
         one=True,
     )
     if not seller:
-        seller = query("SELECT * FROM pedagang ORDER BY id_pedagang LIMIT 1", one=True)
+        if user['peran'] == 'admin':
+            return redirect(url_for('admin_dashboard'))
+        flash('Akun ini belum memiliki toko.', 'error')
+        return redirect(url_for('index'))
 
-    seller_id = seller['id_pedagang'] if seller else 0
+    seller_id = seller['id_pedagang']
     seller_products = rows_with_emoji(query("""
         SELECT p.*, s.nama AS subkategori
         FROM produk p
@@ -1116,5 +1160,6 @@ if __name__ == '__main__':
         print("Database belum ada, inisialisasi...")
         with app.app_context():
             init_db()
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    # Mode debug hanya aktif bila diminta: FLASK_DEBUG=1
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1', host='127.0.0.1', port=5000)
 

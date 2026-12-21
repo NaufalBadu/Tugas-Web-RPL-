@@ -12,6 +12,7 @@
   <p class="auth-sub">Buat akun baru, gratis!</p>
 
   <form method="POST" action="{{ url_for('auth.daftar') }}" novalidate id="daftar-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ form.hidden_tag() if form else '' }}
 
     <!-- Role selector -->

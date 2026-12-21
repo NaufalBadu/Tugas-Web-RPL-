@@ -39,6 +39,7 @@
   </nav>
 
   <form method="POST" action="{{ url_for('checkout') }}" id="checkout-form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     <div class="checkout-layout">
 

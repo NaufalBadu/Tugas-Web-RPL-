@@ -58,6 +58,7 @@
   <!-- TAB: INFO -->
   <div id="tab-content-info">
     <form method="POST" action="/profil/update" id="form-profil" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-card">
         <div class="form-card-hd"><i class="ti ti-user-circle" aria-hidden="true"></i> Data Diri</div>
         <div class="form-card-body">
@@ -132,6 +133,7 @@
       <div class="form-card-hd"><i class="ti ti-lock" aria-hidden="true"></i> Ganti Kata Sandi</div>
       <div class="form-card-body">
         <form method="POST" action="/profil/ganti-sandi" id="form-sandi" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="field-group">
             <label class="field-label" for="sandi_lama">Kata Sandi Saat Ini</label>
             <input class="field-input" type="password" id="sandi_lama" name="sandi_lama" placeholder="••••••••" required />

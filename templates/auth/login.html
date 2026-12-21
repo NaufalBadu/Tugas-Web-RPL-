@@ -12,6 +12,7 @@
 
   <!-- Form -->
   <form method="POST" action="{{ url_for('auth.login') }}" novalidate id="login-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ form.hidden_tag() if form else '' }}
 
     <div class="form-group">

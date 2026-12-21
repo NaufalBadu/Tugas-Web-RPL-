@@ -3,6 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <script>
+    // Sertakan token CSRF pada setiap permintaan fetch yang mengubah data.
+    (function () {
+      const asli = window.fetch;
+      window.fetch = function (url, opsi = {}) {
+        const metode = (opsi.method || 'GET').toUpperCase();
+        const tujuan = new URL(url, window.location.href);
+        if (metode !== 'GET' && tujuan.origin === window.location.origin) {
+          const headers = new Headers(opsi.headers || {});
+          headers.set('X-CSRF-Token', document.querySelector('meta[name="csrf-token"]').content);
+          opsi = { ...opsi, headers };
+        }
+        return asli.call(this, url, opsi);
+      };
+    })();
+  </script>
   <meta name="description" content="{% block meta_desc %}rumahkita.id — Marketplace produk UMKM perabotan rumah tangga terpercaya dengan sistem rekomendasi cerdas.{% endblock %}" />
   <title>{% block title %}rumahkita.id{% endblock %} — Marketplace UMKM Perabotan Rumah</title>
 
