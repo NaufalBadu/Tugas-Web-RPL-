@@ -268,10 +268,12 @@
                       <i class="ti ti-eye" aria-hidden="true"></i>
                     </button>
                     {% if order.status in ['diproses','dibayar'] %}
-                    <button class="tbl-btn" onclick="updateStatus('#RK-{{ '%05d'|format(order.id_transaksi) }}','dikirim')"
-                            aria-label="Tandai dikirim">
+                    <form method="POST" action="{{ url_for('pesanan_kirim', id=order.id_transaksi) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="tbl-btn" type="submit" aria-label="Tandai dikirim">
                       <i class="ti ti-truck" aria-hidden="true"></i>
                     </button>
+                    </form>
                     {% endif %}
                   </div>
                 </td>
@@ -405,10 +407,12 @@
                   <div style="display:flex;gap:4px">
                     <button class="tbl-btn"><i class="ti ti-eye"></i></button>
                     {% if order.status in ['dibayar','diproses'] %}
-                    <button class="tbl-btn" onclick="updateStatus('#RK-{{ '%05d'|format(order.id_transaksi) }}','dikirim')"
-                            style="color:var(--green)" title="Tandai dikirim">
+                    <form method="POST" action="{{ url_for('pesanan_kirim', id=order.id_transaksi) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="tbl-btn" type="submit" aria-label="Tandai dikirim">
                       <i class="ti ti-truck"></i>
                     </button>
+                    </form>
                     {% endif %}
                   </div>
                 </td>

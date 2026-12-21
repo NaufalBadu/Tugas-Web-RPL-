@@ -11,12 +11,6 @@
   <div class="wishlist-hd">
     <span class="wishlist-count" id="wl-count">0 produk tersimpan</span>
     <div class="wl-filter-bar">
-      <select class="wl-sort" aria-label="Urutkan wishlist">
-        <option>Terbaru ditambahkan</option>
-        <option>Harga terendah</option>
-        <option>Rating tertinggi</option>
-        <option>Hidden Gem dulu</option>
-      </select>
       <button class="wl-bulk-btn" onclick="addAllToCart()" aria-label="Tambah semua ke keranjang">
         <i class="ti ti-shopping-bag" aria-hidden="true"></i> Tambah Semua ke Keranjang
       </button>
@@ -25,7 +19,7 @@
 
   <div class="wishlist-grid" id="wishlist-grid" role="list" aria-label="Daftar wishlist">
     {% for product in products %}
-    <div class="wl-card hidden" id="wl-{{ product.id_produk }}" role="listitem"
+    <div class="wl-card" id="wl-{{ product.id_produk }}" role="listitem"
          data-id="{{ product.id_produk }}" data-price="{{ product.harga_usd }}">
       <div class="wl-img" onclick="window.location.href='{{ url_for('produk_detail', id=product.id_produk) }}'"
            aria-label="{{ product.nama_produk }}">

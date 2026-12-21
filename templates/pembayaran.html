@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Pembayaran{% endblock %}
 
-{% set subtotal   = transaksi.total_usd if transaksi else 0 %}
-{% set ship_cost  = 0 if subtotal >= 150 else 8.0 %}
-{% set grand_total= subtotal + ship_cost %}
+{% set subtotal   = biaya.subtotal %}
+{% set ship_cost  = biaya.ongkir %}
+{% set grand_total= transaksi.total_usd %}
 {% set metode     = transaksi.metode_bayar if transaksi else 'Transfer Bank' %}
 {% set id_trx     = transaksi.id_transaksi if transaksi else 0 %}
 
@@ -11,9 +11,6 @@
 
 {% block content %}
 
-{% set subtotal   = transaksi.total_usd if transaksi else 0 %}
-{% set ship_cost  = 0 if subtotal >= 150 else 8.0 %}
-{% set grand_total= subtotal + ship_cost %}
 {% set metode     = transaksi.metode_bayar if transaksi else 'Transfer Bank' %}
 {% set id_trx     = transaksi.id_transaksi if transaksi else 0 %}
 
@@ -323,6 +320,12 @@
               {% endif %}
             </span>
           </div>
+          {% if biaya.diskon %}
+          <div class="order-row">
+            <span>Diskon kupon</span>
+            <span>-${{ '%.2f'|format(biaya.diskon) }}</span>
+          </div>
+          {% endif %}
           <div class="order-row total">
             <span>Total</span>
             <span>${{ '%.2f'|format(grand_total) }}</span>
@@ -339,8 +342,8 @@
           <div class="info-chip">
             <i class="ti ti-truck" aria-hidden="true"></i>
             <div>
-              <div style="font-weight:600;margin-bottom:2px">Pengiriman Reguler</div>
-              Estimasi 3–5 hari kerja
+              <div style="font-weight:600;margin-bottom:2px">Pengiriman {{ {'reguler':'Reguler','express':'Express','same_day':'Same Day'}[transaksi.metode_kirim] }}</div>
+              {{ {'reguler':'Estimasi 3–5 hari kerja','express':'Estimasi 1–2 hari kerja','same_day':'Tiba hari ini'}[transaksi.metode_kirim] }}
             </div>
           </div>
 
@@ -355,12 +358,6 @@
             <div>Alamat pengiriman pelanggan</div>
           </div>
           {% endif %}
-
-          <!-- Expire timer -->
-          <div class="expire-notice" role="timer" aria-live="polite">
-            <i class="ti ti-clock" aria-hidden="true"></i>
-            Selesaikan dalam <span id="expire-timer">29:59</span>
-          </div>
 
         </div>
       </div>
@@ -428,17 +425,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('ewallet-detail')?.classList.add('show');
   };
 
-  /* ── Expire countdown (30 min) ───────────────────────────── */
-  let expireSecs = 30 * 60;
-  const expireEl = document.getElementById('expire-timer');
-  const expireTimer = setInterval(() => {
-    expireSecs--;
-    if (expireSecs <= 0) { clearInterval(expireTimer); if (expireEl) expireEl.textContent = 'Kedaluwarsa'; return; }
-    const m = String(Math.floor(expireSecs / 60)).padStart(2,'0');
-    const s = String(expireSecs % 60).padStart(2,'0');
-    if (expireEl) expireEl.textContent = `${m}:${s}`;
-  }, 1000);
-
   /* ── Payment confirmation ────────────────────────────────── */
   const btnSim     = document.getElementById('btn-simulate');
   const simNormal  = document.getElementById('sim-normal');
@@ -483,20 +469,20 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ id_transaksi: TRX_ID, metode_bayar: payMethod }),
       });
       const data = await res.json();
-      showSuccess(data.redirect || `/pembeli/pesanan/${TRX_ID}`);
-    } catch {
+      if (!data.ok) throw new Error(data.msg);
+      showSuccess(data.redirect);
+    } catch (gagal) {
       simCount.classList.remove('show');
       simNormal.style.display = '';
       btnSim.disabled = false;
       btnSim.innerHTML = '<i class="ti ti-check"></i> Konfirmasi Pembayaran';
-      Toast.show('Pembayaran belum dapat dikonfirmasi. Silakan coba lagi.', 'error');
+      Toast.show(gagal.message || 'Pembayaran belum dapat dikonfirmasi.', 'error');
     }
   }
 
   function showSuccess(redirectUrl) {
     simCount.classList.remove('show');
     simSuccess.classList.add('show');
-    clearInterval(expireTimer);
     // Update status link
     const link = document.getElementById('btn-to-status');
     if (link) link.href = redirectUrl;

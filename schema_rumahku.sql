@@ -8,6 +8,7 @@
 PRAGMA foreign_keys = ON;
 
 -- ── Drop urutan terbalik (child → parent) ──────────────────
+DROP TABLE IF EXISTS wishlist;
 DROP TABLE IF EXISTS rekomendasi;
 DROP TABLE IF EXISTS ulasan;
 DROP TABLE IF EXISTS pesanan;
@@ -396,3 +397,11 @@ VALUES
 --      FROM   transaksi
 --      WHERE  status IN ('dibayar','diproses','dikirim','selesai')
 --     ) AS total_revenue_usd;
+
+-- Produk yang disimpan pembeli
+CREATE TABLE wishlist (
+    id_pengguna INTEGER NOT NULL REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
+    id_produk   INTEGER NOT NULL REFERENCES produk(id_produk) ON DELETE CASCADE,
+    dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_pengguna, id_produk)
+);

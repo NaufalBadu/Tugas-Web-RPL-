@@ -8,76 +8,25 @@
 
 {% block content %}
 
-{% set render_items = items if items else [] %}
-{% set id_trx     = transaksi.id_transaksi   if transaksi else 0 %}
-{% set status_trx = transaksi.status         if transaksi else 'dibayar' %}
-{% set status_pes = transaksi.status_pesanan if transaksi else 'diproses' %}
-{% set metode     = transaksi.metode_bayar   if transaksi else 'Transfer Bank' %}
-{% set total      = transaksi.total_usd      if transaksi else 0 %}
-{% set alamat     = transaksi.alamat_kirim   if transaksi else 'Alamat pengiriman pelanggan' %}
-{% set kota       = transaksi.kota_kirim     if transaksi else 'Jakarta' %}
-{% set tgl        = transaksi.tanggal        if transaksi else '' %}
-
-{# Map status to timeline index: 0=dibayar, 1=diproses, 2=dikirim, 3=tiba, 4=selesai #}
-{% set status_idx = {'menunggu':0,'dibayar':1,'diproses':2,'dikirim':3,'selesai':4} %}
-{% set pes_idx    = {'diproses':1,'dikirim':2,'tiba':3,'selesai':4} %}
-{% set cur_step   = status_idx.get(status_trx, 1) %}
-{% set cur_pes    = pes_idx.get(status_pes, 1) %}
-{% set overall    = [cur_step, cur_pes] | max %}
+{% set id_trx  = transaksi.id_transaksi %}
+{% set status  = transaksi.status %}
+{% set metode  = transaksi.metode_bayar %}
+{% set total   = transaksi.total_usd %}
+{% set judul = {'menunggu':'Menunggu Pembayaran','dibayar':'Pembayaran Diterima','diproses':'Pesanan Diproses',
+                'dikirim':'Pesanan Sedang Dikirim','selesai':'Pesanan Selesai','dibatalkan':'Pesanan Dibatalkan'}[status] %}
+{% set tahap = {'menunggu':0,'dibayar':1,'diproses':1,'dikirim':2,'selesai':3,'dibatalkan':0}[status] %}
 
 <div class="status-page">
 
-  <!-- Step indicator -->
-  <nav class="checkout-steps" aria-label="Langkah checkout">
-    <div class="step-node">
-      <div class="step-circle done"><i class="ti ti-check"></i></div>
-      <span class="step-label done">Keranjang</span>
-    </div>
-    <div class="step-line done"></div>
-    <div class="step-node">
-      <div class="step-circle done"><i class="ti ti-check"></i></div>
-      <span class="step-label done">Checkout</span>
-    </div>
-    <div class="step-line done"></div>
-    <div class="step-node">
-      <div class="step-circle done"><i class="ti ti-check"></i></div>
-      <span class="step-label done">Pembayaran</span>
-    </div>
-    <div class="step-line done"></div>
-    <div class="step-node">
-      <div class="step-circle {% if overall >= 4 %}done{% else %}active{% endif %}" aria-current="step">
-        {% if overall >= 4 %}<i class="ti ti-check"></i>{% else %}4{% endif %}
-      </div>
-      <span class="step-label {% if overall >= 4 %}done{% else %}active{% endif %}">Selesai</span>
-    </div>
-  </nav>
-
-  <!-- Success banner -->
+  <!-- Status banner -->
   <div class="status-banner" role="region" aria-label="Status pesanan">
-    <div class="banner-icon" aria-hidden="true">
-      {% if overall >= 4 %}🎉{% elif status_pes == 'dikirim' %}🚚{% elif status_pes == 'tiba' %}📦{% else %}✅{% endif %}
-    </div>
+    <div class="banner-icon" aria-hidden="true">{{ {'menunggu':'⏳','dibayar':'✅','diproses':'📦','dikirim':'🚚','selesai':'🎉','dibatalkan':'✕'}[status] }}</div>
     <div class="banner-text">
-      <div class="banner-title">
-        {% if overall >= 4 %}Pesanan Selesai!
-        {% elif status_pes == 'dikirim' %}Pesanan Sedang Dikirim
-        {% elif status_pes == 'tiba' %}Pesanan Tiba di Tujuan
-        {% else %}Pesanan Dikonfirmasi!
-        {% endif %}
-      </div>
-      <div class="banner-sub">
-        {% if status_pes == 'dikirim' %}
-          Paketmu dalam perjalanan — estimasi 2–3 hari kerja lagi
-        {% elif overall >= 4 %}
-          Terima kasih sudah belanja di rumahkita.id 🏠
-        {% else %}
-          Penjual sedang memproses pesananmu
-        {% endif %}
-      </div>
+      <h1 class="banner-title">{{ judul }}</h1>
       <div class="banner-id">Nomor Pesanan: <strong style="color:rgba(255,255,255,.9)">#RK-{{ '%05d'|format(id_trx) }}</strong></div>
     </div>
     <div class="banner-actions">
-      <button class="btn-invoice" onclick="printInvoice()" aria-label="Unduh invoice">
+      <button class="btn-invoice" onclick="printInvoice()" aria-label="Cetak invoice">
         <i class="ti ti-file-download" aria-hidden="true"></i> Invoice
       </button>
       <button class="btn-track" onclick="shareOrder()" aria-label="Bagikan status pesanan">
@@ -91,112 +40,41 @@
     <!-- ════ LEFT COLUMN ════ -->
     <div>
 
-      <!-- Shipping progress bar visual -->
       <div class="status-card">
         <div class="status-card-hd">
           <i class="ti ti-truck" aria-hidden="true"></i>
-          Progres Pengiriman
+          Progres Pesanan
         </div>
         <div class="status-card-body">
-
-          <!-- Visual step bar -->
-          <div class="ship-progress-wrap" aria-hidden="true">
-            {% set ship_steps = [
-              ('ti-circle-check','Dikonfirmasi', overall >= 1),
-              ('ti-settings',    'Diproses',     overall >= 2),
-              ('ti-truck',       'Dikirim',      overall >= 3),
-              ('ti-home',        'Tiba',         overall >= 4),
-            ] %}
-            {% for icon, label, done in ship_steps %}
-            <div class="ship-step {% if done %}done{% elif loop.index == [overall+1, 4]|min %}{% endif %}">
-              <div class="ship-step-icon {% if done %}done{% elif loop.index == overall+1 %}active{% else %}pending{% endif %}">
+          <div class="ship-progress-wrap">
+            {% for icon, label in [('ti-credit-card','Dikonfirmasi'),('ti-truck','Dikirim'),('ti-home','Diterima')] %}
+            <div class="ship-step {% if tahap >= loop.index %}done{% endif %}">
+              <div class="ship-step-icon {% if tahap >= loop.index %}done{% else %}pending{% endif %}">
                 <i class="ti {{ icon }}" aria-hidden="true"></i>
               </div>
-              <div class="ship-step-label {% if done %}done{% elif loop.index == overall+1 %}active{% endif %}">
-                {{ label }}
-              </div>
+              <div class="ship-step-label {% if tahap >= loop.index %}done{% endif %}">{{ label }}</div>
             </div>
             {% endfor %}
           </div>
 
-          <!-- Detailed timeline -->
-          <div class="timeline" role="list" aria-label="Riwayat status pesanan">
-            {% set timeline_data = [
-              (
-                'ti-credit-card',
-                'Pembayaran Diterima',
-                'done' if overall >= 1 else 'pending',
-                tgl|string if overall >= 1 else '—',
-                'Pembayaran ' ~ metode ~ ' berhasil dikonfirmasi oleh sistem.',
-                ''
-              ),
-              (
-                'ti-settings',
-                'Pesanan Diproses Penjual',
-                'active' if status_pes == 'diproses' else ('done' if overall >= 2 else 'pending'),
-                '' if overall < 2 else 'Beberapa saat setelah pembayaran',
-                'Penjual sedang menyiapkan produkmu untuk dikirim.' if status_pes == 'diproses' else ('Penjual telah menyiapkan produk.' if overall >= 2 else 'Menunggu konfirmasi penjual.'),
-                'Estimasi siap kirim: 1 hari kerja' if status_pes == 'diproses' else ''
-              ),
-              (
-                'ti-truck',
-                'Paket Dikirim',
-                'active' if status_pes == 'dikirim' else ('done' if overall >= 3 else 'pending'),
-                '' if overall < 3 else 'Hari ke-2',
-                'Paketmu sedang dalam perjalanan menuju alamat tujuan.' if status_pes == 'dikirim' else ('Paket telah dikirim dan diterima.' if overall >= 3 else 'Akan dikirim setelah diproses.'),
-                'No. Resi: JNE-2025060112345' if overall >= 3 else ''
-              ),
-              (
-                'ti-home',
-                'Pesanan Tiba',
-                'active' if status_pes == 'tiba' else ('done' if overall >= 4 else 'pending'),
-                '' if overall < 4 else 'Hari ke-4',
-                'Produk telah tiba di alamat tujuan.' if overall >= 4 else 'Estimasi tiba dalam 3–5 hari kerja.',
-                ''
-              ),
-              (
-                'ti-star',
-                'Pesanan Selesai',
-                'done' if overall >= 4 else 'pending',
-                '' if overall < 4 else 'Setelah konfirmasi penerima',
-                'Pesanan telah selesai. Jangan lupa berikan ulasanmu!' if overall >= 4 else 'Konfirmasi penerimaan untuk menyelesaikan pesanan.',
-                ''
-              ),
-            ] %}
-
-            {% for icon, title, state, time, desc, extra in timeline_data %}
-            <div class="tl-item" role="listitem"
-                 style="animation: slideIn .4s ease {{ loop.index * 0.08 }}s both;">
-              <div class="tl-left">
-                <div class="tl-dot {{ state }}">
-                  {% if state == 'done' %}<i class="ti ti-check" aria-hidden="true"></i>{% endif %}
-                </div>
-                {% if not loop.last %}
-                <div class="tl-line {{ 'done' if state == 'done' else '' }}"></div>
-                {% endif %}
-              </div>
-              <div class="tl-body">
-                <div class="tl-status-row">
-                  <span class="tl-status-name {{ state }}">{{ title }}</span>
-                  {% if state == 'active' %}
-                    <span class="tl-status-badge now">Sekarang</span>
-                  {% elif state == 'done' %}
-                    <span class="tl-status-badge done">✓ Selesai</span>
-                  {% endif %}
-                </div>
-                {% if time %}<div class="tl-time">{{ time }}</div>{% endif %}
-                <div class="tl-desc">{{ desc }}</div>
-                {% if extra %}
-                <div class="tl-extra">
-                  <i class="ti ti-package" aria-hidden="true"></i>
-                  {{ extra }}
-                </div>
-                {% endif %}
-              </div>
-            </div>
-            {% endfor %}
-
-          </div><!-- /timeline -->
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+            {% if status == 'menunggu' %}
+              <a class="btn btn-primary" href="{{ url_for('pembayaran', id_transaksi=id_trx) }}">Bayar Sekarang</a>
+            {% endif %}
+            {% if status == 'dikirim' %}
+              <form method="POST" action="{{ url_for('pesanan_terima', id=id_trx) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-primary" type="submit">Pesanan Sudah Diterima</button>
+              </form>
+            {% endif %}
+            {% if status in ['menunggu','dibayar','diproses'] %}
+              <form method="POST" action="{{ url_for('pesanan_batal', id=id_trx) }}"
+                    onsubmit="return confirm('Batalkan pesanan ini?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost" type="submit">Batalkan Pesanan</button>
+              </form>
+            {% endif %}
+          </div>
         </div>
       </div>
 
@@ -217,8 +95,8 @@
                 <div class="oi-name">{{ item.nama_produk }}</div>
                 <div class="oi-sub">{{ item.nama_toko or 'UMKM Lokal' }}</div>
                 <div class="oi-actions">
-                  {% if overall >= 4 %}
-                  <button class="oi-btn review" onclick="openReview({{ item.id_produk }},'{{ item.nama_produk }}')"
+                  {% if status == 'selesai' %}
+                  <button class="oi-btn review" onclick='openReview({{ item.id_produk }}, {{ item.nama_produk|tojson }})'
                           aria-label="Beri ulasan untuk {{ item.nama_produk }}">
                     <i class="ti ti-star" aria-hidden="true"></i> Beri Ulasan
                   </button>
@@ -273,16 +151,22 @@
           </div>
           <div class="info-row">
             <span>Status</span>
-            <span class="info-row-val green">
-              {% if status_trx == 'dibayar' %}✓ Dibayar
-              {% elif status_trx == 'selesai' %}✓ Selesai
-              {% else %}{{ status_trx|capitalize }}{% endif %}
-            </span>
+            <span class="info-row-val green">{{ status|capitalize }}</span>
           </div>
           <div class="info-row">
             <span>Tanggal</span>
-            <span class="info-row-val">{{ tgl|string|truncate(10,true,'') }}</span>
+            <span class="info-row-val">{{ (transaksi.tanggal|string)[:10] }}</span>
           </div>
+          <div class="info-row">
+            <span>Ongkos kirim</span>
+            <span class="info-row-val">${{ '%.2f'|format(biaya.ongkir) }}</span>
+          </div>
+          {% if biaya.diskon %}
+          <div class="info-row">
+            <span>Diskon</span>
+            <span class="info-row-val">-${{ '%.2f'|format(biaya.diskon) }}</span>
+          </div>
+          {% endif %}
           <div class="info-row" style="margin-bottom:0">
             <span>Total</span>
             <span class="info-row-val green" style="font-size:15px">${{ '%.2f'|format(total) }}</span>
@@ -298,43 +182,23 @@
         </div>
         <div class="info-card-body">
           <div style="font-size:13.5px; color:var(--text); line-height:1.65;">
-            <div style="font-weight:600; margin-bottom:3px;">
-              {{ current_user.nama if current_user else 'Nama Penerima' }}
-            </div>
-            {{ alamat }}<br>
-            {{ kota }}, Indonesia
+            {{ transaksi.alamat_kirim }}<br>
+            {{ transaksi.kota_kirim }}, Indonesia
           </div>
           <div style="margin-top:10px; display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--text-muted);">
             <i class="ti ti-truck" style="color:var(--green)" aria-hidden="true"></i>
-            Reguler · Estimasi 3–5 hari kerja
+            {{ {'reguler':'Reguler · 3–5 hari kerja','express':'Express · 1–2 hari kerja','same_day':'Same Day'}[transaksi.metode_kirim] }}
           </div>
         </div>
       </div>
 
-      <!-- Help buttons -->
       <div class="info-card">
-        <div class="info-card-hd">
-          <i class="ti ti-headset" aria-hidden="true"></i>
-          Butuh Bantuan?
-        </div>
         <div class="help-btns">
-          <button class="help-btn" onclick="Toast.show('Tim layanan pelanggan siap membantu pesananmu','info')"
-                  aria-label="Hubungi Customer Service">
-            <i class="ti ti-message-circle" aria-hidden="true"></i>
-            Hubungi CS rumahkita.id
-          </button>
-          <button class="help-btn" onclick="Toast.show('Permintaan keluhan atau retur berhasil diterima','success')"
-                  aria-label="Ajukan keluhan">
-            <i class="ti ti-alert-circle" aria-hidden="true"></i>
-            Ajukan Keluhan / Retur
-          </button>
-          <a href="{{ url_for('cari') }}" class="help-btn" aria-label="Lanjut belanja">
-            <i class="ti ti-shopping-bag" aria-hidden="true"></i>
-            Lanjut Belanja
+          <a href="{{ url_for('cari') }}" class="help-btn">
+            <i class="ti ti-shopping-bag" aria-hidden="true"></i> Lanjut Belanja
           </a>
-          <a href="{{ url_for('pembeli_pesanan') }}" class="help-btn" aria-label="Semua pesanan saya">
-            <i class="ti ti-list" aria-hidden="true"></i>
-            Semua Pesanan Saya
+          <a href="{{ url_for('pembeli_pesanan') }}" class="help-btn">
+            <i class="ti ti-list" aria-hidden="true"></i> Semua Pesanan Saya
           </a>
         </div>
       </div>
@@ -386,8 +250,10 @@ document.addEventListener('DOMContentLoaded', () => {
       <p style="color:#888;font-size:13px">Invoice #RK-{{ '%05d'|format(id_trx) }}</p>
       <hr style="margin:16px 0"/>
       {% if items %}{% for item in items %}
-      <div class="row"><span>{{ item.nama_produk }} x{{ item.jumlah }}</span><span>$\{{ '%.2f'|format(item.harga_usd * item.jumlah) }}</span></div>
+      <div class="row"><span>{{ item.nama_produk }} x{{ item.jumlah }}</span><span>${{ '%.2f'|format(item.harga_usd * item.jumlah) }}</span></div>
       {% endfor %}{% endif %}
+      <div class="row"><span>Ongkos kirim</span><span>${{ '%.2f'|format(biaya.ongkir) }}</span></div>
+      {% if biaya.diskon %}<div class="row"><span>Diskon</span><span>-${{ '%.2f'|format(biaya.diskon) }}</span></div>{% endif %}
       <div class="row total"><span>Total</span><span>${{ '%.2f'|format(total) }}</span></div>
       <p class="footer">Terima kasih sudah belanja di rumahkita.id 🏠</p>
       </body></html>`;
@@ -402,7 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (navigator.share) {
       navigator.share({
         title: 'Pesananku di rumahkita.id',
-        text: `Pesanan #RK-{{ '%05d'|format(id_trx) }} sudah dikonfirmasi! 🎉`,
+        text: `Status pesanan #RK-{{ '%05d'|format(id_trx) }}: {{ judul }}`,
         url: window.location.href,
       }).catch(() => {});
     } else {
@@ -490,13 +356,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape') closeReview();
   });
 
-  /* ── Stagger timeline animation ─────────────────────────── */
-  document.querySelectorAll('.tl-item').forEach((item, i) => {
-    item.style.animationDelay = `${i * 0.09}s`;
-  });
-
 });
 </script>
-}
 {% endblock %}
 

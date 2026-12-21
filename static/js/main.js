@@ -74,47 +74,44 @@ const Toast = {
    3. WISHLIST (localStorage + server sync)
    ================================================================ */
 const Wishlist = {
-  key: 'rumahkita_wishlist',
-
-  getAll() {
-    try {
-      return JSON.parse(localStorage.getItem(this.key) || '[]');
-    } catch { return []; }
-  },
+  // Disimpan di database; daftar awal dikirim server lewat window.WISHLIST.
+  ids: new Set((window.WISHLIST || []).map(String)),
 
   has(id) {
-    return this.getAll().includes(String(id));
+    return this.ids.has(String(id));
   },
 
-  toggle(id, btn) {
-    const list = this.getAll();
-    const sid  = String(id);
-    const idx  = list.indexOf(sid);
-
-    if (idx === -1) {
-      list.push(sid);
-      if (btn) btn.classList.add('active');
-      Toast.show('Ditambahkan ke wishlist ♡', 'success');
-    } else {
-      list.splice(idx, 1);
-      if (btn) btn.classList.remove('active');
-      Toast.show('Dihapus dari wishlist');
+  async toggle(id) {
+    if (!window.SUDAH_LOGIN) {
+      Toast.show('Silakan masuk untuk menyimpan wishlist', 'error');
+      return null;
     }
-    localStorage.setItem(this.key, JSON.stringify(list));
-
-    // Sync to server (fire-and-forget)
-    fetch('/api/wishlist/toggle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id_produk: id }),
-    }).catch(() => {});
+    try {
+      const res  = await fetch('/api/wishlist/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_produk: id }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.msg);
+      if (data.tersimpan) this.ids.add(String(id));
+      else this.ids.delete(String(id));
+      this.syncButtons();
+      Toast.show(data.tersimpan ? 'Ditambahkan ke wishlist ♡' : 'Dihapus dari wishlist', 'success');
+      return data.tersimpan;
+    } catch {
+      Toast.show('Wishlist gagal disimpan', 'error');
+      return null;
+    }
   },
 
-  // Mark all wish buttons on current page
+  // Tandai semua tombol wishlist di halaman
   syncButtons() {
     document.querySelectorAll('[data-wish]').forEach((btn) => {
-      const id = btn.dataset.wish;
-      if (this.has(id)) btn.classList.add('active');
+      const saved = this.has(btn.dataset.wish);
+      btn.classList.toggle('active', saved);
+      const icon = btn.id === 'btn-wishlist' && btn.querySelector('i');
+      if (icon) icon.className = saved ? 'ti ti-heart-filled' : 'ti ti-heart';
     });
   },
 };
@@ -346,7 +343,7 @@ function initWishButtons() {
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
-    Wishlist.toggle(btn.dataset.wish, btn);
+    Wishlist.toggle(btn.dataset.wish);
   });
 }
 
@@ -450,6 +447,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const SHIP_COST    = 8.00;
   let discountAmount = 0;
   let discountApplied = false;
+  let kodeKupon = '';
+
+  el('btn-checkout')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    const pilihan = [...document.querySelectorAll('.cart-item')]
+      .filter(item => item.querySelector('.item-checkbox').checked)
+      .map(item => item.dataset.id);
+    if (!pilihan.length) { Toast.show('Pilih minimal satu produk', 'error'); return; }
+    window.location.href = `/checkout?${new URLSearchParams({ items: pilihan.join(','), kupon: kodeKupon })}`;
+  });
 
   /* ── Helpers ──────────────────────────────────────────────── */
   function getItemPrice(id) {
@@ -464,16 +471,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let subtotal = 0;
     let count    = 0;
     document.querySelectorAll('.cart-item').forEach(item => {
+      if (!item.querySelector('.item-checkbox').checked) return;
       const id  = item.dataset.id;
-      const qty = getItemQty(id);
-      const pr  = getItemPrice(id);
-      subtotal += pr * qty;
+      subtotal += getItemPrice(id) * getItemQty(id);
       count++;
     });
 
     const shipFree  = subtotal >= SHIP_THRESH;
-    const ship      = shipFree ? 0 : SHIP_COST;
-    const total     = subtotal - discountAmount + ship;
+    const ship      = shipFree || count === 0 ? 0 : SHIP_COST;
+    const diskon    = Math.min(discountAmount, subtotal);
+    const total     = subtotal - diskon + ship;
 
     // DOM updates
     el('sum-count')?.innerText !== undefined && (el('sum-count').textContent = count);
@@ -493,7 +500,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Discount row
     if (discountAmount > 0) {
       el('row-discount')?.classList.remove('hidden');
-      setText('sum-discount', `-$${discountAmount.toFixed(2)}`);
+      setText('sum-discount', `-$${diskon.toFixed(2)}`);
     }
 
     updateSelectedCount();
@@ -526,7 +533,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (plus)  plus.disabled  = n >= max;
 
     // Sync to server
-    syncQty(id, n);
+    if (n !== Number(input.defaultValue)) syncQty(id, n);
+    input.defaultValue = n;
     recalcAll();
   }
 
@@ -592,18 +600,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ── Move to wishlist ────────────────────────────────────── */
   window.moveToWishlist = async (itemId, productId, name) => {
-    const list = Wishlist.getAll();
-    const productKey = String(productId);
-    if (!list.includes(productKey)) {
-      list.push(productKey);
-      localStorage.setItem(Wishlist.key, JSON.stringify(list));
-      fetch('/api/wishlist/toggle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_produk: productId }),
-      }).catch(() => {});
-    }
-
+    if (!Wishlist.has(productId) && !(await Wishlist.toggle(productId))) return;
     const removed = await removeItem(itemId, { silent: true });
     if (removed) Toast.show(`"${name}" dipindahkan ke wishlist ♡`, 'success');
   };
@@ -621,10 +618,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   el('select-all')?.addEventListener('change', function() {
     document.querySelectorAll('.item-checkbox').forEach(cb => cb.checked = this.checked);
-    updateSelectedCount();
+    recalcAll();
   });
   document.querySelectorAll('.item-checkbox').forEach(cb => {
-    cb.addEventListener('change', updateSelectedCount);
+    cb.addEventListener('change', recalcAll);
   });
 
   /* ── Coupon ──────────────────────────────────────────────── */
@@ -646,6 +643,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (disc) {
       discountAmount  = disc;
       discountApplied = true;
+      kodeKupon       = code;
       if (el('coupon-input')) el('coupon-input').disabled = true;
       showCouponMsg(okEl, `✓ Kupon "${code}" — hemat $${disc.toFixed(2)}`, 'ok');
       recalcAll();
@@ -677,53 +675,33 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* ── Initial recalc ──────────────────────────────────────── */
+  document.querySelectorAll('.item-checkbox').forEach(cb => cb.checked = true);
   recalcAll();
-  updateSelectedCount();
 
 });
 
 /* ---- wishlist.html ---- */
 document.addEventListener('DOMContentLoaded', () => {
-  const savedWishlist = new Set(Wishlist.getAll());
-  document.querySelectorAll('.wl-card').forEach((card) => {
-    card.classList.toggle('hidden', !savedWishlist.has(String(card.dataset.id)));
-  });
+  if (!document.querySelector('.wishlist-page')) return;
 
   function updateCount() {
-    const n = document.querySelectorAll('.wl-card:not(.hidden):not(.removing)').length;
+    const n = document.querySelectorAll('.wl-card').length;
     const el = document.getElementById('wl-count');
     if (el) el.textContent = `${n} produk tersimpan`;
     document.getElementById('wl-empty')?.classList.toggle('hidden', n > 0);
     document.querySelector('.wishlist-hd')?.classList.toggle('hidden', n === 0);
   }
 
-  window.removeWishlist = function(id, e) {
+  window.removeWishlist = async function(id, e) {
     e.stopPropagation();
-    const card = document.getElementById(`wl-${id}`);
-    if (!card) return;
-    card.classList.add('removing');
-    setTimeout(() => {
-      card.remove();
-      updateCount();
-      Wishlist.toggle(id, null);
-      Toast.show('Dihapus dari wishlist');
-    }, 300);
+    if ((await Wishlist.toggle(id)) !== false) return;
+    document.getElementById(`wl-${id}`)?.remove();
+    updateCount();
   };
 
   window.addAllToCart = async function() {
-    const ids = [...document.querySelectorAll('.wl-card:not(.hidden):not(.removing)')]
-      .map(c => c.dataset.id);
-    Toast.show(`Menambahkan ${ids.length} produk ke keranjang...`);
-    for (const id of ids) await Cart.add(id, 1);
-    setTimeout(() => Toast.show('Semua produk ditambahkan ke keranjang! 🛍', 'success'), 500);
+    for (const card of document.querySelectorAll('.wl-card')) await Cart.add(card.dataset.id, 1);
   };
-
-  // Stagger animation
-  document.querySelectorAll('.wl-card').forEach((c, i) => {
-    c.style.opacity = '0'; c.style.transform = 'translateY(16px)';
-    c.style.transition = `opacity .38s ease ${i*.06}s, transform .38s ease ${i*.06}s`;
-    setTimeout(() => { c.style.opacity='1'; c.style.transform='translateY(0)'; }, 50+i*60);
-  });
 
   updateCount();
 });
@@ -735,7 +713,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById(`ftab-${key}`)?.classList.add('active');
     let visible = 0;
     document.querySelectorAll('.order-card').forEach(card => {
-      const match = key === 'all' || card.dataset.status === key || (key === 'batal' && card.dataset.status === 'dibatalkan');
+      const match = key === 'all' || card.dataset.status === key;
       card.style.display = match ? 'block' : 'none';
       if (match) visible++;
     });
@@ -1109,12 +1087,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  /* ── Update order status ────────────────────────────────── */
-  window.updateStatus = async function(no, newStatus) {
-    Toast.show(`Pesanan ${no} ditandai "${newStatus}" ✓`, 'success');
-    // In real app: PATCH /api/pesanan/update
-  };
-
   /* ── Subkategori dynamic load ────────────────────────────── */
   const subMap = {
     '1': ['Cleaning Supplies','Home Fragrance','Waste Management','Cleaning Tools','Paper Products'],
@@ -1165,28 +1137,17 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ---- pembeli/profil.html ---- */
 document.addEventListener('DOMContentLoaded', () => {
   window.switchTab = function(name) {
-    ['info','security','activity','pref'].forEach(t => {
+    ['info','security','activity'].forEach(t => {
       document.getElementById(`tab-content-${t}`)?.style && (document.getElementById(`tab-content-${t}`).style.display = t === name ? 'block' : 'none');
       document.getElementById(`tab-${t}`)?.classList.toggle('active', t === name);
     });
   };
-  document.getElementById('form-profil')?.addEventListener('submit', e => {
-    e.preventDefault();
-    Toast.show('Profil berhasil diperbarui ✓', 'success');
+  document.getElementById('form-sandi')?.addEventListener('submit', e => {
+    const baru = document.getElementById('sandi_baru').value;
+    const konfirm = document.getElementById('sandi_konfirm').value;
+    if (baru.length < 8)  { e.preventDefault(); Toast.show('Minimal 8 karakter', 'error'); }
+    else if (baru !== konfirm) { e.preventDefault(); Toast.show('Kata sandi tidak cocok', 'error'); }
   });
-  window.gantiSandi = function(e) {
-    e.preventDefault();
-    const baru = document.getElementById('sandi_baru')?.value;
-    const konfirm = document.getElementById('sandi_konfirm')?.value;
-    if (baru !== konfirm) { Toast.show('Kata sandi tidak cocok', 'error'); return; }
-    if (baru.length < 8)  { Toast.show('Minimal 8 karakter', 'error'); return; }
-    Toast.show('Kata sandi berhasil diperbarui ✓', 'success');
-  };
-  window.konfirmasiHapus = function() {
-    if (confirm('Apakah kamu yakin ingin menghapus akun? Tindakan ini tidak bisa dibatalkan.')) {
-      Toast.show('Fitur hapus akun memerlukan konfirmasi email', 'error');
-    }
-  };
 });
 
 

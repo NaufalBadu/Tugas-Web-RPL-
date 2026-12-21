@@ -15,9 +15,6 @@
   <div class="profil-hero">
     <div class="profil-avatar-wrap">
       <div class="profil-avatar">{{ nama[0]|upper }}</div>
-      <button class="profil-avatar-edit" aria-label="Ganti foto profil" onclick="Toast.show('Pilih foto profil baru dari perangkatmu','info')">
-        <i class="ti ti-camera" aria-hidden="true"></i>
-      </button>
     </div>
     <div class="profil-hero-info">
       <div class="profil-hero-name">{{ nama }}</div>
@@ -47,7 +44,7 @@
 
   <!-- Tabs -->
   <div class="profil-tabs" role="tablist">
-    {% for label, tab in [('Informasi Akun','info'),('Keamanan','security'),('Aktivitas','activity'),('Preferensi','pref')] %}
+    {% for label, tab in [('Informasi Akun','info'),('Keamanan','security'),('Aktivitas','activity')] %}
     <button class="profil-tab {% if loop.first %}active{% endif %}"
             role="tab" onclick="switchTab('{{ tab }}')" id="tab-{{ tab }}">
       {{ label }}
@@ -100,21 +97,6 @@
             <label class="field-label" for="alamat">Alamat Lengkap</label>
             <textarea class="field-input" id="alamat" name="alamat" rows="3" style="resize:vertical" placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan">{{ user.alamat if user and user.alamat else '' }}</textarea>
           </div>
-          <div class="field-row">
-            <div class="field-group" style="margin-bottom:0">
-              <label class="field-label" for="provinsi">Provinsi</label>
-              <select class="field-input field-select" id="provinsi" name="provinsi">
-                <option value="">Pilih provinsi...</option>
-                {% for p in ['DKI Jakarta','Jawa Barat','Jawa Tengah','Jawa Timur','DIY Yogyakarta','Bali','Sumatera Utara','Sulawesi Selatan','Lainnya'] %}
-                <option value="{{ p }}">{{ p }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="field-group" style="margin-bottom:0">
-              <label class="field-label" for="kode_pos">Kode Pos</label>
-              <input class="field-input" type="text" id="kode_pos" name="kode_pos" maxlength="5" placeholder="12345" />
-            </div>
-          </div>
         </div>
       </div>
 
@@ -146,7 +128,7 @@
             <label class="field-label" for="sandi_konfirm">Konfirmasi Kata Sandi Baru</label>
             <input class="field-input" type="password" id="sandi_konfirm" name="sandi_konfirm" placeholder="Ulangi kata sandi baru" required />
           </div>
-          <button type="submit" class="btn btn-brown" onclick="gantiSandi(event)">
+          <button type="submit" class="btn btn-brown">
             <i class="ti ti-shield-check" aria-hidden="true"></i> Update Kata Sandi
           </button>
         </form>
@@ -165,13 +147,6 @@
           <span class="badge badge-promo" style="margin-left:8px;font-size:10px">Ini kamu</span>
         </div>
       </div>
-    </div>
-    <div class="danger-zone">
-      <h4><i class="ti ti-alert-triangle"></i> Zona Berbahaya</h4>
-      <p>Menghapus akun bersifat permanen. Semua data pesanan, wishlist, dan ulasan akan ikut terhapus.</p>
-      <button class="btn btn-danger btn-sm" onclick="konfirmasiHapus()">
-        <i class="ti ti-trash" aria-hidden="true"></i> Hapus Akun Saya
-      </button>
     </div>
   </div>
 
@@ -195,43 +170,6 @@
           <p>Pesanan dan ulasan terbaru akan tampil di sini.</p>
         </div>
         {% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB: PREFERENSI -->
-  <div id="tab-content-pref" style="display:none">
-    <div class="form-card">
-      <div class="form-card-hd"><i class="ti ti-bell" aria-hidden="true"></i> Notifikasi</div>
-      <div class="form-card-body">
-        {% for label, desc, checked in [
-          ('Update status pesanan','Notifikasi setiap perubahan status pengirimanmu',True),
-          ('Rekomendasi produk baru','Produk hidden gem yang mungkin kamu suka',True),
-          ('Promo & diskon','Penawaran spesial dari toko-toko UMKM',False),
-          ('Ulasan dibalas','Notifikasi jika penjual membalas ulasanmu',True),
-        ] %}
-        <label style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-light);cursor:pointer;gap:12px">
-          <div>
-            <div style="font-size:13.5px;font-weight:500;color:var(--text)">{{ label }}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px">{{ desc }}</div>
-          </div>
-          <input type="checkbox" {% if checked %}checked{% endif %}
-                 style="accent-color:var(--green);width:17px;height:17px;flex-shrink:0"
-                 onchange="Toast.show('Preferensi disimpan','success')" />
-        </label>
-        {% endfor %}
-      </div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-hd"><i class="ti ti-palette" aria-hidden="true"></i> Tampilan</div>
-      <div class="form-card-body">
-        <div class="field-group" style="margin-bottom:0">
-          <label class="field-label">Bahasa</label>
-          <select class="field-input field-select" onchange="Toast.show('Bahasa disimpan','success')">
-            <option>Bahasa Indonesia</option>
-            <option>English</option>
-          </select>
-        </div>
       </div>
     </div>
   </div>

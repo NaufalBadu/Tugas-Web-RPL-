@@ -3,7 +3,7 @@
 
 {% set subtotal = total if total else 0 %}
 {% set ship_cost = 0 if subtotal >= 150 else 8.00 %}
-{% set grand_total = subtotal + ship_cost %}
+{% set grand_total = subtotal - diskon + ship_cost %}
 
 {% block extra_css %}{% endblock %}
 
@@ -11,7 +11,7 @@
 
 {% set subtotal = total if total else 0 %}
 {% set ship_cost = 0 if subtotal >= 150 else 8.00 %}
-{% set grand_total = subtotal + ship_cost %}
+{% set grand_total = subtotal - diskon + ship_cost %}
 
 <div class="checkout-page">
 
@@ -40,6 +40,8 @@
 
   <form method="POST" action="{{ url_for('checkout') }}" id="checkout-form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="items" value="{{ pilihan }}">
+    <input type="hidden" name="kupon" value="{{ kupon }}">
 
     <div class="checkout-layout">
 
@@ -68,7 +70,7 @@
                   <i class="ti ti-phone field-prefix-icon" aria-hidden="true"></i>
                   <input class="field-input" type="tel" id="no_hp" name="no_hp" required
                          autocomplete="tel" placeholder="08xxxxxxxxxx"
-                         value="{{ request.form.get('no_hp','') }}" />
+                         value="{{ request.form.get('no_hp', current_user.no_hp or '') }}" />
                 </div>
                 <span class="field-error" id="err-hp">Nomor HP wajib diisi</span>
               </div>
@@ -93,7 +95,7 @@
             <div class="field-group">
               <label class="field-label" for="alamat">Alamat lengkap <span>*</span></label>
               <textarea class="field-input field-textarea" id="alamat" name="alamat" required
-                        placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan">{{ request.form.get('alamat','') }}</textarea>
+                        placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan">{{ request.form.get('alamat', current_user.alamat or '') }}</textarea>
               <span class="field-error" id="err-alamat">Alamat wajib diisi</span>
             </div>
             <div class="field-row">
@@ -309,8 +311,7 @@
             </div>
             <div class="cs-row green">
               <span>Diskon kupon</span>
-              <span id="cs-discount" class="hidden">-$0.00</span>
-              <span id="cs-no-discount">—</span>
+              <span>{% if diskon %}-${{ '%.2f'|format(diskon) }} ({{ kupon }}){% else %}—{% endif %}</span>
             </div>
             <div class="cs-row">
               <span>Ongkos kirim</span>
@@ -382,7 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ── Recalculate summary ────────────────────────────────── */
   function recalcSummary() {
-    const total = SUBTOTAL + currentShip;
+    const total = SUBTOTAL - {{ diskon }} + currentShip;
     const shipEl = document.getElementById('cs-ship');
     if (shipEl) {
       shipEl.innerHTML = currentShip === 0

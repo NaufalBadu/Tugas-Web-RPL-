@@ -74,13 +74,8 @@
     <!-- ════ INFO PANEL ════ -->
     <div class="pdp-info">
 
-      <!-- Badges -->
       <div class="pdp-badges">
-        <span class="badge badge-gem">✦ Hidden Gem</span>
-        <span class="badge badge-promo">
-          <i class="ti ti-tag" style="font-size:10px"></i>
-          Discount on Selected Items
-        </span>
+        {% if produk.adalah_hidden_gem %}<span class="badge badge-gem">✦ Hidden Gem</span>{% endif %}
       </div>
 
       <!-- Name -->
@@ -96,13 +91,11 @@
         </a>
         <span style="color:var(--border-light)">|</span>
         <div class="pdp-rating-row">
-          <div class="pdp-stars" aria-label="Rating 4.7 dari 5">
-            {% for i in range(5) %}
-              <i class="ti ti-star-filled pdp-star-fill" aria-hidden="true"></i>
-            {% endfor %}
-          </div>
-          <span class="pdp-rating-count">4.7</span>
-          <span class="pdp-sold">(128 ulasan · 302 terjual)</span>
+          {% if ulasan %}
+          <i class="ti ti-star-filled pdp-star-fill" aria-hidden="true"></i>
+          <span class="pdp-rating-count">{{ '%.1f'|format(produk.rata_ulasan) }}</span>
+          {% endif %}
+          <span class="pdp-sold">({{ ulasan|length }} ulasan · {{ terjual }} terjual)</span>
         </div>
       </div>
 
@@ -115,12 +108,6 @@
           <i class="ti ti-truck" style="font-size:14px"></i>
           Estimasi pengiriman 2–4 hari kerja
         </div>
-      </div>
-
-      <!-- Promo tag -->
-      <div class="pdp-promo-tag">
-        <i class="ti ti-rosette-discount"></i>
-        Hemat dengan promo pilihan — berlaku hari ini
       </div>
 
       <hr class="pdp-divider" />
@@ -191,12 +178,6 @@
                 {{ produk.deskripsi if produk and produk.deskripsi else
                 'Cleaning Spray Premium dari formulasi anti-bacterial yang ampuh membersihkan noda membandel di berbagai permukaan — dapur, kamar mandi, dan area umum. Aman untuk keluarga, tidak meninggalkan residu berbahaya.' }}
               </p>
-              <ul style="margin-top:10px; padding-left:18px; display:flex; flex-direction:column; gap:5px;">
-                <li>Formula anti-bacterial & bebas amonia</li>
-                <li>Efektif untuk berbagai permukaan keras</li>
-                <li>Aroma segar lavender/lemon</li>
-                <li>Ramah lingkungan, biodegradable</li>
-              </ul>
             </div>
           </div>
         </div>
@@ -217,7 +198,7 @@
                 <tr><td>Toko</td><td>{{ produk.nama_toko if produk else 'Toko Bersih Jakarta' }}</td></tr>
                 <tr><td>Kota</td><td>{{ produk.kota if produk else 'Jakarta' }}</td></tr>
                 <tr><td>Jenis Toko</td><td>{{ produk.jenis_toko if produk else 'Supermarket' }}</td></tr>
-                <tr><td>Status</td><td>{% if produk and produk.adalah_hidden_gem %}✦ Hidden Gem{% else %}✦ Hidden Gem{% endif %}</td></tr>
+                {% if produk.adalah_hidden_gem %}<tr><td>Status</td><td>✦ Hidden Gem</td></tr>{% endif %}
               </table>
             </div>
           </div>
@@ -226,53 +207,25 @@
         <!-- Ulasan -->
         <div class="accordion-item">
           <button class="accordion-btn" aria-expanded="false">
-            Ulasan Pembeli (128)
+            Ulasan Pembeli ({{ ulasan|length }})
             <i class="ti ti-chevron-down chevron" aria-hidden="true"></i>
           </button>
           <div class="accordion-body">
             <div class="accordion-inner">
-              <div class="review-summary">
-                <div>
-                  <div class="review-big-num">4.7</div>
-                  <div class="review-stars-big">
-                    {% for i in range(5) %}<i class="ti ti-star-filled" aria-hidden="true"></i>{% endfor %}
-                  </div>
-                  <div class="review-total-label">dari 128 ulasan</div>
-                </div>
-                <div class="review-bars">
-                  {% for star, pct in [(5,72),(4,18),(3,6),(2,2),(1,2)] %}
-                  <div class="review-bar-row">
-                    <span>{{ star }}★</span>
-                    <div class="review-bar-track"><div class="review-bar-fill" style="width:{{ pct }}%"></div></div>
-                    <span class="review-bar-pct">{{ pct }}%</span>
-                  </div>
-                  {% endfor %}
-                </div>
-              </div>
               <div class="reviews-list">
-                {% for name, rating, date, text in [
-                  ('Budi S.', 5, '12 Mei 2025', 'Produk luar biasa! Noda lemak di dapur langsung hilang. Aroma lavendernya enak banget, tidak menyengat.'),
-                  ('Rina W.', 5, '28 Apr 2025', 'Sudah pakai 3 bulan, konsisten bagus. Hidden gem yang beneran layak! Harga terjangkau buat kualitas segini.'),
-                  ('Dimas P.', 4, '15 Apr 2025', 'Efektif untuk membersihkan wastafel dan keramik. Pengiriman cepat dari tokonya. Recommended!'),
-                ] %}
+                {% for u in ulasan %}
                 <div class="review-card">
                   <div class="review-top">
                     <div>
-                      <div class="reviewer-name">{{ name }}</div>
-                      <div class="reviewer-date">{{ date }}</div>
+                      <div class="reviewer-name">{{ u.nama }}</div>
+                      <div class="reviewer-date">{{ (u.dibuat_pada|string)[:10] }}</div>
                     </div>
-                    <div class="review-stars">
-                      {% for i in range(rating) %}<i class="ti ti-star-filled" aria-hidden="true"></i>{% endfor %}
-                      {% for i in range(5 - rating) %}<i class="ti ti-star" style="color:var(--border)" aria-hidden="true"></i>{% endfor %}
-                    </div>
+                    <div class="review-stars" aria-label="{{ u.nilai }} dari 5 bintang">{{ '★' * u.nilai }}{{ '☆' * (5 - u.nilai) }}</div>
                   </div>
-                  <p class="review-text">{{ text }}</p>
-                  <div class="review-helpful">
-                    Apakah ulasan ini membantu?
-                    <button><i class="ti ti-thumb-up" style="font-size:11px"></i> Ya</button>
-                    <button>Tidak</button>
-                  </div>
+                  {% if u.komentar %}<p class="review-text">{{ u.komentar }}</p>{% endif %}
                 </div>
+                {% else %}
+                <p>Belum ada ulasan untuk produk ini.</p>
                 {% endfor %}
               </div>
             </div>
@@ -517,25 +470,6 @@ document.addEventListener('DOMContentLoaded', () => {
     await Cart.add(id, qty);
   });
 
-  /* ── Wishlist toggle on main btn ─────────────────────────── */
-  const wishBtn = document.getElementById('btn-wishlist');
-  if (wishBtn) {
-    const id = wishBtn.dataset.wish;
-    if (Wishlist.has(id)) {
-      wishBtn.classList.add('active');
-      wishBtn.querySelector('i').className = 'ti ti-heart-filled';
-    }
-    wishBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      Wishlist.toggle(id, wishBtn);
-      const icon = wishBtn.querySelector('i');
-      icon.className = Wishlist.has(id)
-        ? 'ti ti-heart-filled'
-        : 'ti ti-heart';
-    });
-  }
-
   /* ── Accordion ───────────────────────────────────────────── */
   document.querySelectorAll('.accordion-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -605,13 +539,6 @@ document.addEventListener('DOMContentLoaded', () => {
     card.style.transform = 'translateY(22px)';
     card.style.transition = 'opacity .42s ease, transform .42s ease';
     ymalObs.observe(card);
-  });
-
-  /* ── Review helpful buttons ──────────────────────────────── */
-  document.querySelectorAll('.review-helpful button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      Toast.show('Terima kasih atas penilaianmu!', 'success');
-    });
   });
 
 });

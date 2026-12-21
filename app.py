@@ -6,7 +6,7 @@ Flask backbone: routes, auth, API endpoints, blueprint registration
 import os, sqlite3, json, secrets
 from urllib.parse import urlsplit
 from functools import wraps
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 
 from flask import (
     Flask, render_template, request, redirect, url_for,
@@ -106,6 +106,36 @@ def url_aman(tujuan):
 # ================================================================
 #  AUTH HELPERS
 # ================================================================
+_skema_siap = set()
+
+@app.before_request
+def siapkan_tabel_tambahan():
+    """Buat tabel baru pada database lama tanpa menghapus data."""
+    path = app.config['DATABASE']
+    if path in _skema_siap:
+        return
+    db = get_db()
+    db.execute("""CREATE TABLE IF NOT EXISTS wishlist (
+        id_pengguna INTEGER NOT NULL REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
+        id_produk   INTEGER NOT NULL REFERENCES produk(id_produk) ON DELETE CASCADE,
+        dibuat_pada DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id_pengguna, id_produk))""")
+    db.commit()
+    _skema_siap.add(path)
+
+# Keranjang = transaksi 'menunggu' yang belum dibuatkan pesanan.
+KERANJANG = ("t.status='menunggu' AND NOT EXISTS "
+             "(SELECT 1 FROM pesanan ps WHERE ps.id_transaksi=t.id_transaksi)")
+
+KUPON = {'UMKM10': 10, 'HIDDEN5': 5, 'RUMAHKITA': 15}
+
+def ongkos_kirim(metode, subtotal):
+    if metode == 'express':
+        return 18.0
+    if metode == 'same_day':
+        return 25.0
+    return 0.0 if subtotal >= 150 else 8.0
+
 def get_current_user():
     uid = session.get('user_id')
     if not uid: return None
@@ -139,15 +169,18 @@ def role_required(*roles):
 def inject_globals():
     user = get_current_user()
     cart_count = 0
+    wishlist_ids = []
     if user:
         row = query(
-            """SELECT COALESCE(SUM(jumlah),0) AS n FROM item_transaksi it
+            f"""SELECT COALESCE(SUM(jumlah),0) AS n FROM item_transaksi it
                JOIN transaksi t ON it.id_transaksi=t.id_transaksi
-               WHERE t.id_pengguna=? AND t.status='menunggu'""",
+               WHERE t.id_pengguna=? AND {KERANJANG}""",
             (user['id_pengguna'],), one=True
         )
         cart_count = row['n'] if row else 0
-    return dict(current_user=user, cart_count=cart_count)
+        wishlist_ids = [r['id_produk'] for r in query(
+            "SELECT id_produk FROM wishlist WHERE id_pengguna=?", (user['id_pengguna'],))]
+    return dict(current_user=user, cart_count=cart_count, wishlist_ids=wishlist_ids)
 
 # ================================================================
 #  HELPERS
@@ -425,19 +458,22 @@ def produk_detail(id):
         """, (id, id))
         rekomendasi = rows_with_emoji(rekomendasi)
 
-    # Wishlist ids
-    wishlist_ids = []
-    user = get_current_user()
-    if user:
-        rows = query("SELECT id_produk FROM rekomendasi WHERE id_pengguna=?",
-                     (user['id_pengguna'],))
-        wishlist_ids = [r['id_produk'] for r in rows]
+    ulasan = rows_as_dicts(query("""
+        SELECT u.nilai, u.komentar, u.dibuat_pada, p.nama
+        FROM ulasan u JOIN pengguna p ON u.id_pengguna=p.id_pengguna
+        WHERE u.id_produk=? ORDER BY u.dibuat_pada DESC
+    """, (id,)))
+    terjual = query("""
+        SELECT COALESCE(SUM(it.jumlah),0) AS n FROM item_transaksi it
+        JOIN transaksi t ON it.id_transaksi=t.id_transaksi
+        WHERE it.id_produk=? AND t.status NOT IN ('menunggu','dibatalkan')
+    """, (id,), one=True)['n']
 
     produk = dict(produk)
     produk['emoji'] = get_emoji(produk.get('nama_produk',''))
 
     return render_template('produk.html',
-        produk=produk, rekomendasi=rekomendasi, wishlist_ids=wishlist_ids
+        produk=produk, rekomendasi=rekomendasi, ulasan=ulasan, terjual=terjual
     )
 
 # ================================================================
@@ -512,36 +548,37 @@ def auth_logout():
 # ================================================================
 
 def get_or_create_cart(user_id):
-    """Ambil transaksi aktif (status=menunggu) atau buat baru."""
+    """Ambil keranjang aktif atau buat baru."""
     cart = query(
-        "SELECT * FROM transaksi WHERE id_pengguna=? AND status='menunggu'",
+        f"SELECT * FROM transaksi t WHERE t.id_pengguna=? AND {KERANJANG}",
         (user_id,), one=True
     )
     if not cart:
-        cart_id = execute(
+        return execute(
             "INSERT INTO transaksi (id_pengguna,metode_bayar,total_usd,status) VALUES (?,'Transfer Bank',0,'menunggu')",
             (user_id,)
         )
-        return cart_id
     return cart['id_transaksi']
 
-@app.route('/keranjang')
-@login_required
-def keranjang():
-    user  = get_current_user()
-    items = query("""
-        SELECT it.*, p.nama_produk, p.harga_usd, p.adalah_hidden_gem,
+def isi_keranjang(user_id):
+    return rows_as_dicts(query(f"""
+        SELECT it.*, p.nama_produk, p.harga_usd, p.stok, p.adalah_hidden_gem,
                s.nama AS subkategori, pg.nama_toko
         FROM item_transaksi it
         JOIN produk p     ON it.id_produk=p.id_produk
         JOIN subkategori s ON p.id_subkategori=s.id_subkategori
         JOIN pedagang pg  ON p.id_pedagang=pg.id_pedagang
         JOIN transaksi t  ON it.id_transaksi=t.id_transaksi
-        WHERE t.id_pengguna=? AND t.status='menunggu'
-    """, (user['id_pengguna'],))
+        WHERE t.id_pengguna=? AND {KERANJANG}
+    """, (user_id,)))
 
+@app.route('/keranjang')
+@login_required
+def keranjang():
+    user  = get_current_user()
+    items = isi_keranjang(user['id_pengguna'])
     total = sum(i['harga_usd'] * i['jumlah'] for i in items)
-    recommendations = rows_with_emoji(query("""
+    recommendations = rows_with_emoji(query(f"""
         SELECT p.*, s.nama AS subkategori, pg.nama_toko,
                ROUND(AVG(u.nilai), 1) AS rata_ulasan
         FROM produk p
@@ -553,61 +590,122 @@ def keranjang():
               SELECT it.id_produk
               FROM item_transaksi it
               JOIN transaksi t ON it.id_transaksi=t.id_transaksi
-              WHERE t.id_pengguna=? AND t.status='menunggu'
+              WHERE t.id_pengguna=? AND {KERANJANG}
           )
         GROUP BY p.id_produk
         ORDER BY p.adalah_hidden_gem DESC, p.skor_gem DESC
         LIMIT 6
     """, (user['id_pengguna'],)))
-    return render_template(
-        'keranjang.html',
-        items=items,
-        total=total,
-        recommendations=recommendations,
-    )
+    return render_template('keranjang.html', items=items, total=total,
+                           recommendations=recommendations)
 
 @app.route('/checkout', methods=['GET','POST'])
 @login_required
 def checkout():
-    flash('Layanan checkout sedang tidak tersedia. Silakan coba kembali nanti.', 'info')
-    return redirect(url_for('keranjang'))
-
-@app.route('/pembayaran/<int:id_transaksi>')
-@login_required
-def pembayaran(id_transaksi):
     user = get_current_user()
-    trx  = query("""
-        SELECT t.*, p.alamat_kirim, p.kota_kirim, p.status_pesanan
-        FROM transaksi t
-        LEFT JOIN pesanan p ON t.id_transaksi=p.id_transaksi
+    sumber = request.form if request.method == 'POST' else request.args
+    dipilih = {int(x) for x in sumber.get('items', '').split(',') if x.isdigit()}
+    items = [i for i in isi_keranjang(user['id_pengguna']) if i['id_item'] in dipilih]
+    if not items:
+        flash('Pilih minimal satu produk di keranjang.', 'error')
+        return redirect(url_for('keranjang'))
+    habis = [i['nama_produk'] for i in items if i['jumlah'] > i['stok']]
+    if habis:
+        flash('Stok tidak cukup untuk: ' + ', '.join(habis), 'error')
+        return redirect(url_for('keranjang'))
+
+    subtotal = sum(i['harga_usd'] * i['jumlah'] for i in items)
+    kupon = sumber.get('kupon', '').strip().upper()
+    if kupon not in KUPON:
+        kupon = ''
+    diskon = min(KUPON.get(kupon, 0), subtotal)
+
+    if request.method == 'POST':
+        data = {k: request.form.get(k, '').strip() for k in
+                ('nama', 'no_hp', 'alamat', 'kota', 'kode_pos', 'provinsi', 'catatan')}
+        kirim = request.form.get('pengiriman', 'reguler')
+        metode = request.form.get('metode_bayar', 'Transfer Bank')
+        if (len(data['nama']) < 2 or len(data['no_hp']) < 9
+                or len(data['alamat']) < 10 or not data['kota']):
+            flash('Lengkapi nama, nomor HP, alamat, dan kota.', 'error')
+        elif (kirim not in ('reguler', 'express', 'same_day')
+              or metode not in ('Transfer Bank', 'E-Wallet', 'COD', 'Kartu Debit')):
+            flash('Pilihan pengiriman atau pembayaran tidak valid.', 'error')
+        else:
+            total = subtotal - diskon + ongkos_kirim(kirim, subtotal)
+            db = get_db()
+            with db:   # semua tersimpan, atau tidak sama sekali
+                id_trx = db.execute(
+                    """INSERT INTO transaksi (id_pengguna,metode_bayar,total_usd,
+                           diskon_diterapkan,promosi,status) VALUES (?,?,?,?,?,'menunggu')""",
+                    (user['id_pengguna'], metode, total, int(bool(kupon)),
+                     kupon or 'Tidak Ada')).lastrowid
+                for i in items:
+                    db.execute(
+                        "UPDATE item_transaksi SET id_transaksi=?, harga_satuan_usd=? WHERE id_item=?",
+                        (id_trx, i['harga_usd'], i['id_item']))
+                db.execute(
+                    """INSERT INTO pesanan (id_transaksi,alamat_kirim,kota_kirim,kode_pos,
+                           provinsi,catatan,metode_kirim) VALUES (?,?,?,?,?,?,?)""",
+                    (id_trx, f"{data['alamat']} (Penerima: {data['nama']}, {data['no_hp']})",
+                     data['kota'], data['kode_pos'], data['provinsi'], data['catatan'], kirim))
+            update_cart_total(items[0]['id_transaksi'])
+            return redirect(url_for('pembayaran', id_transaksi=id_trx))
+
+    return render_template('checkout.html', items=items, total=subtotal,
+                           diskon=diskon, kupon=kupon,
+                           pilihan=','.join(str(i['id_item']) for i in items))
+
+def ambil_pesanan(id_transaksi, user_id):
+    """Pesanan milik pengguna beserta item dan rincian biayanya."""
+    trx = row_as_dict(query("""
+        SELECT t.*, p.alamat_kirim, p.kota_kirim, p.status_pesanan,
+               p.metode_kirim, p.no_resi, p.diperbarui_pada
+        FROM transaksi t JOIN pesanan p ON t.id_transaksi=p.id_transaksi
         WHERE t.id_transaksi=? AND t.id_pengguna=?
-    """, (id_transaksi, user['id_pengguna']), one=True)
+    """, (id_transaksi, user_id), one=True))
     if not trx:
-        flash('Transaksi tidak ditemukan.', 'error')
-        return redirect(url_for('index'))
-    items = query("""
-        SELECT it.*, p.nama_produk, p.harga_usd, pg.nama_toko
+        return None, [], {}
+    items = rows_as_dicts(query("""
+        SELECT it.id_item, it.id_produk, it.jumlah, it.harga_satuan_usd AS harga_usd,
+               p.nama_produk, pg.nama_toko
         FROM item_transaksi it
         JOIN produk p ON it.id_produk=p.id_produk
         JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
         WHERE it.id_transaksi=?
-    """, (id_transaksi,))
-    return render_template(
-        'pembayaran.html',
-        transaksi=row_as_dict(trx),
-        items=rows_as_dicts(items),
-    )
+    """, (id_transaksi,)))
+    subtotal = sum(i['harga_usd'] * i['jumlah'] for i in items)
+    diskon = min(KUPON.get(trx['promosi'], 0), subtotal) if trx['diskon_diterapkan'] else 0
+    ongkir = max(0, round(trx['total_usd'] - subtotal + diskon, 2))
+    return trx, items, dict(subtotal=subtotal, diskon=diskon, ongkir=ongkir)
+
+@app.route('/pembayaran/<int:id_transaksi>')
+@login_required
+def pembayaran(id_transaksi):
+    trx, items, biaya = ambil_pesanan(id_transaksi, get_current_user()['id_pengguna'])
+    if not trx:
+        flash('Transaksi tidak ditemukan.', 'error')
+        return redirect(url_for('pembeli_pesanan'))
+    if trx['status'] != 'menunggu':
+        return redirect(url_for('status_pesanan', id=id_transaksi))
+    return render_template('pembayaran.html', transaksi=trx, items=items, biaya=biaya)
 
 # ================================================================
 #  API ENDPOINTS
 # ================================================================
 
+def angka(nilai, bawaan=None):
+    try:
+        return int(nilai)
+    except (TypeError, ValueError):
+        return bawaan
+
 @app.route('/api/cart/add', methods=['POST'])
 @login_required
 def api_cart_add():
     data      = request.get_json() or {}
-    id_produk = data.get('id_produk')
-    jumlah    = max(1, int(data.get('jumlah', 1)))
+    id_produk = angka(data.get('id_produk'))
+    jumlah    = max(1, angka(data.get('jumlah'), 1))
     user      = get_current_user()
 
     produk = query("SELECT * FROM produk WHERE id_produk=?", (id_produk,), one=True)
@@ -622,32 +720,25 @@ def api_cart_add():
         (cart_id, id_produk), one=True
     )
     if existing:
-        new_qty = existing['jumlah'] + jumlah
         execute("UPDATE item_transaksi SET jumlah=? WHERE id_item=?",
-                (min(new_qty, produk['stok']), existing['id_item']))
+                (min(existing['jumlah'] + jumlah, produk['stok']), existing['id_item']))
     else:
         execute(
             "INSERT INTO item_transaksi (id_transaksi,id_produk,jumlah,harga_satuan_usd) VALUES (?,?,?,?)",
             (cart_id, id_produk, jumlah, produk['harga_usd'])
         )
-    # Update total
-    total = query(
-        "SELECT SUM(it.jumlah * it.harga_satuan_usd) AS t FROM item_transaksi it WHERE it.id_transaksi=?",
-        (cart_id,), one=True
-    )
-    execute("UPDATE transaksi SET total_usd=? WHERE id_transaksi=?",
-            (total['t'] or 0, cart_id))
+    update_cart_total(cart_id)
     return jsonify(ok=True, msg='Produk ditambahkan ke keranjang')
 
 @app.route('/api/cart/count')
 @login_required
 def api_cart_count():
     user = get_current_user()
-    row  = query("""
+    row  = query(f"""
         SELECT COALESCE(SUM(it.jumlah),0) AS n
         FROM item_transaksi it
         JOIN transaksi t ON it.id_transaksi=t.id_transaksi
-        WHERE t.id_pengguna=? AND t.status='menunggu'
+        WHERE t.id_pengguna=? AND {KERANJANG}
     """, (user['id_pengguna'],), one=True)
     return jsonify(count=row['n'] if row else 0)
 
@@ -660,30 +751,29 @@ def update_cart_total(id_transaksi):
     execute("UPDATE transaksi SET total_usd=? WHERE id_transaksi=?", (nilai, id_transaksi))
     return nilai
 
-@app.route('/api/cart/update', methods=['POST', 'PATCH'])
-@login_required
-def api_cart_update():
-    data = request.get_json() or {}
-    id_item = data.get('id_item')
-    try:
-        jumlah = max(1, int(data.get('jumlah', 1)))
-    except (TypeError, ValueError):
-        return jsonify(ok=False, msg='Jumlah tidak valid'), 400
-
-    user = get_current_user()
-    item = query("""
+def item_keranjang(id_item, user_id):
+    return query(f"""
         SELECT it.id_item, it.id_transaksi, it.id_produk, p.stok
         FROM item_transaksi it
         JOIN transaksi t ON it.id_transaksi=t.id_transaksi
         JOIN produk p ON it.id_produk=p.id_produk
-        WHERE it.id_item=? AND t.id_pengguna=? AND t.status='menunggu'
-    """, (id_item, user['id_pengguna']), one=True)
+        WHERE it.id_item=? AND t.id_pengguna=? AND {KERANJANG}
+    """, (id_item, user_id), one=True)
 
+@app.route('/api/cart/update', methods=['POST', 'PATCH'])
+@login_required
+def api_cart_update():
+    data = request.get_json() or {}
+    jumlah = angka(data.get('jumlah', 1))
+    if jumlah is None:
+        return jsonify(ok=False, msg='Jumlah tidak valid'), 400
+    item = item_keranjang(data.get('id_item'), get_current_user()['id_pengguna'])
     if not item:
         return jsonify(ok=False, msg='Item keranjang tidak ditemukan'), 404
-
-    jumlah = min(jumlah, item['stok'])
-    execute("UPDATE item_transaksi SET jumlah=? WHERE id_item=?", (jumlah, id_item))
+    if item['stok'] < 1:
+        return jsonify(ok=False, msg='Stok produk habis'), 400
+    jumlah = min(max(1, jumlah), item['stok'])
+    execute("UPDATE item_transaksi SET jumlah=? WHERE id_item=?", (jumlah, item['id_item']))
     total = update_cart_total(item['id_transaksi'])
     return jsonify(ok=True, jumlah=jumlah, total=total)
 
@@ -691,60 +781,123 @@ def api_cart_update():
 @login_required
 def api_cart_remove():
     data = request.get_json() or {}
-    id_item = data.get('id_item')
-    user = get_current_user()
-    item = query("""
-        SELECT it.id_item, it.id_transaksi
-        FROM item_transaksi it
-        JOIN transaksi t ON it.id_transaksi=t.id_transaksi
-        WHERE it.id_item=? AND t.id_pengguna=? AND t.status='menunggu'
-    """, (id_item, user['id_pengguna']), one=True)
-
+    item = item_keranjang(data.get('id_item'), get_current_user()['id_pengguna'])
     if not item:
         return jsonify(ok=False, msg='Item keranjang tidak ditemukan'), 404
-
-    execute("DELETE FROM item_transaksi WHERE id_item=?", (id_item,))
+    execute("DELETE FROM item_transaksi WHERE id_item=?", (item['id_item'],))
     total = update_cart_total(item['id_transaksi'])
     return jsonify(ok=True, total=total)
 
 @app.route('/api/payment/simulate', methods=['POST'])
 @login_required
 def api_payment_simulate():
-    data        = request.get_json() or {}
-    id_transaksi = data.get('id_transaksi')
-    metode       = data.get('metode_bayar', 'Transfer Bank')
-    user         = get_current_user()
-
-    trx = query("SELECT * FROM transaksi WHERE id_transaksi=? AND id_pengguna=?",
-                (id_transaksi, user['id_pengguna']), one=True)
+    data    = request.get_json() or {}
+    user_id = get_current_user()['id_pengguna']
+    trx, items, _ = ambil_pesanan(angka(data.get('id_transaksi')), user_id)
+    metode = data.get('metode_bayar') or (trx or {}).get('metode_bayar')
     if not trx:
         return jsonify(ok=False, msg='Transaksi tidak ditemukan')
-    if trx['status'] != 'menunggu':
-        return jsonify(ok=False, msg='Transaksi sudah diproses')
+    if metode not in ('Transfer Bank', 'E-Wallet', 'COD', 'Kartu Debit'):
+        return jsonify(ok=False, msg='Metode pembayaran tidak valid')
 
-    execute("UPDATE transaksi SET status='dibayar', metode_bayar=? WHERE id_transaksi=?",
-            (metode, id_transaksi))
-    pesanan = query("SELECT id_pesanan FROM pesanan WHERE id_transaksi=?", (id_transaksi,), one=True)
-    if pesanan:
-        execute("UPDATE pesanan SET status_pesanan='diproses' WHERE id_transaksi=?",
-                (id_transaksi,))
-    else:
-        execute("""
-            INSERT INTO pesanan (id_transaksi, alamat_kirim, kota_kirim, status_pesanan)
-            VALUES (?, 'Alamat pelanggan', 'Jakarta', 'diproses')
-        """, (id_transaksi,))
-    return jsonify(ok=True, redirect=url_for('status_pesanan', id=id_transaksi))
+    # COD belum dibayar, jadi langsung masuk antrean penjual.
+    status = 'diproses' if metode == 'COD' else 'dibayar'
+    db = get_db()
+    try:
+        cur = db.execute(
+            "UPDATE transaksi SET status=?, metode_bayar=? WHERE id_transaksi=? AND status='menunggu'",
+            (status, metode, trx['id_transaksi']))
+        if cur.rowcount != 1:
+            raise ValueError('Transaksi sudah diproses')
+        for item in items:
+            cur = db.execute(
+                "UPDATE produk SET stok=stok-? WHERE id_produk=? AND stok>=?",
+                (item['jumlah'], item['id_produk'], item['jumlah']))
+            if cur.rowcount != 1:
+                raise ValueError(f"Stok {item['nama_produk']} tidak cukup")
+        db.commit()
+    except ValueError as gagal:
+        db.rollback()
+        return jsonify(ok=False, msg=str(gagal))
+    return jsonify(ok=True, redirect=url_for('status_pesanan', id=trx['id_transaksi']))
+
+@app.route('/pesanan/<int:id>/batal', methods=['POST'])
+@login_required
+def pesanan_batal(id):
+    trx, items, _ = ambil_pesanan(id, get_current_user()['id_pengguna'])
+    if not trx:
+        flash('Pesanan tidak ditemukan.', 'error')
+        return redirect(url_for('pembeli_pesanan'))
+    db = get_db()
+    with db:
+        cur = db.execute(
+            """UPDATE transaksi SET status='dibatalkan'
+               WHERE id_transaksi=? AND status=? AND status IN ('menunggu','dibayar','diproses')""",
+            (id, trx['status']))
+        if cur.rowcount and trx['status'] != 'menunggu':   # stok sempat dikurangi
+            for item in items:
+                db.execute("UPDATE produk SET stok=stok+? WHERE id_produk=?",
+                           (item['jumlah'], item['id_produk']))
+    flash(*(('Pesanan dibatalkan.', 'success') if cur.rowcount
+            else ('Pesanan ini sudah tidak bisa dibatalkan.', 'error')))
+    return redirect(url_for('status_pesanan', id=id))
+
+@app.route('/pesanan/<int:id>/terima', methods=['POST'])
+@login_required
+def pesanan_terima(id):
+    db = get_db()
+    with db:
+        cur = db.execute(
+            """UPDATE transaksi SET status='selesai'
+               WHERE id_transaksi=? AND id_pengguna=? AND status='dikirim'""",
+            (id, get_current_user()['id_pengguna']))
+        if cur.rowcount:
+            db.execute("""UPDATE pesanan SET status_pesanan='selesai',
+                          diperbarui_pada=CURRENT_TIMESTAMP WHERE id_transaksi=?""", (id,))
+    flash(*(('Pesanan selesai. Terima kasih!', 'success') if cur.rowcount
+            else ('Pesanan belum bisa dikonfirmasi.', 'error')))
+    return redirect(url_for('status_pesanan', id=id))
+
+@app.route('/pedagang/pesanan/<int:id>/kirim', methods=['POST'])
+@login_required
+@role_required('pedagang')
+def pesanan_kirim(id):
+    db = get_db()
+    with db:
+        cur = db.execute("""
+            UPDATE transaksi SET status='dikirim'
+            WHERE id_transaksi=? AND status IN ('dibayar','diproses') AND EXISTS (
+                SELECT 1 FROM item_transaksi it
+                JOIN produk p ON it.id_produk=p.id_produk
+                JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
+                WHERE it.id_transaksi=transaksi.id_transaksi AND pg.id_pengguna=?)
+        """, (id, get_current_user()['id_pengguna']))
+        if cur.rowcount:
+            db.execute("""UPDATE pesanan SET status_pesanan='dikirim',
+                          diperbarui_pada=CURRENT_TIMESTAMP WHERE id_transaksi=?""", (id,))
+    flash(*(('Pesanan ditandai dikirim.', 'success') if cur.rowcount
+            else ('Pesanan tidak bisa dikirim.', 'error')))
+    return redirect(url_for('pedagang_dashboard'))
 
 @app.route('/api/wishlist/toggle', methods=['POST'])
 @login_required
 def api_wishlist_toggle():
-    # Wishlist disimpan di localStorage, endpoint ini opsional untuk sync server
-    return jsonify(ok=True)
+    id_produk = angka((request.get_json() or {}).get('id_produk'))
+    user_id = get_current_user()['id_pengguna']
+    if not query("SELECT 1 FROM produk WHERE id_produk=?", (id_produk,), one=True):
+        return jsonify(ok=False, msg='Produk tidak ditemukan'), 404
+    ada = query("SELECT 1 FROM wishlist WHERE id_pengguna=? AND id_produk=?",
+                (user_id, id_produk), one=True)
+    if ada:
+        execute("DELETE FROM wishlist WHERE id_pengguna=? AND id_produk=?", (user_id, id_produk))
+    else:
+        execute("INSERT INTO wishlist (id_pengguna,id_produk) VALUES (?,?)", (user_id, id_produk))
+    return jsonify(ok=True, tersimpan=not ada)
 
 @app.route('/api/produk/search')
 def api_produk_search():
     q     = request.args.get('q','').strip()
-    limit = min(int(request.args.get('limit', 8)), 20)
+    limit = min(angka(request.args.get('limit'), 8), 20)
     if not q:
         return jsonify([])
     rows = query("""
@@ -761,21 +914,23 @@ def api_produk_search():
 @login_required
 def api_tambah_ulasan():
     data      = request.get_json() or {}
-    id_produk = data.get('id_produk')
-    nilai     = int(data.get('nilai', 5))
-    komentar  = data.get('komentar','')
-    user      = get_current_user()
+    id_produk = angka(data.get('id_produk'))
+    nilai     = angka(data.get('nilai'), 0)
+    komentar  = str(data.get('komentar', '')).strip()[:1000]
+    user_id   = get_current_user()['id_pengguna']
 
     if not (1 <= nilai <= 5):
         return jsonify(ok=False, msg='Nilai harus 1-5')
-    existing = query("SELECT id_ulasan FROM ulasan WHERE id_pengguna=? AND id_produk=?",
-                     (user['id_pengguna'], id_produk), one=True)
-    if existing:
-        execute("UPDATE ulasan SET nilai=?, komentar=? WHERE id_ulasan=?",
-                (nilai, komentar, existing['id_ulasan']))
-    else:
-        execute("INSERT INTO ulasan (id_pengguna,id_produk,nilai,komentar) VALUES (?,?,?,?)",
-                (user['id_pengguna'], id_produk, nilai, komentar))
+    pernah_beli = query("""
+        SELECT 1 FROM transaksi t JOIN item_transaksi it ON t.id_transaksi=it.id_transaksi
+        WHERE t.id_pengguna=? AND it.id_produk=? AND t.status='selesai'
+    """, (user_id, id_produk), one=True)
+    if not pernah_beli:
+        return jsonify(ok=False, msg='Ulasan hanya untuk produk dari pesanan yang sudah selesai')
+    execute("""INSERT INTO ulasan (id_pengguna,id_produk,nilai,komentar) VALUES (?,?,?,?)
+               ON CONFLICT(id_pengguna,id_produk)
+               DO UPDATE SET nilai=excluded.nilai, komentar=excluded.komentar""",
+            (user_id, id_produk, nilai, komentar))
     return jsonify(ok=True, msg='Ulasan berhasil disimpan')
 
 # ================================================================
@@ -786,28 +941,11 @@ def api_tambah_ulasan():
 @app.route('/pembeli/pesanan/<int:id>')
 @login_required
 def status_pesanan(id):
-    user = get_current_user()
-    trx  = query("""
-        SELECT t.*, p.alamat_kirim, p.kota_kirim, p.status_pesanan, p.diperbarui_pada
-        FROM transaksi t
-        LEFT JOIN pesanan p ON t.id_transaksi=p.id_transaksi
-        WHERE t.id_transaksi=? AND t.id_pengguna=?
-    """, (id, user['id_pengguna']), one=True)
+    trx, items, biaya = ambil_pesanan(id, get_current_user()['id_pengguna'])
     if not trx:
         flash('Pesanan tidak ditemukan.', 'error')
-        return redirect(url_for('index'))
-    items = query("""
-        SELECT it.*, p.nama_produk, p.harga_usd, pg.nama_toko
-        FROM item_transaksi it
-        JOIN produk p ON it.id_produk=p.id_produk
-        JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
-        WHERE it.id_transaksi=?
-    """, (id,))
-    return render_template(
-        'status_pesanan.html',
-        transaksi=row_as_dict(trx),
-        items=rows_as_dicts(items),
-    )
+        return redirect(url_for('pembeli_pesanan'))
+    return render_template('status_pesanan.html', transaksi=trx, items=items, biaya=biaya)
 
 # ── Placeholder routes (untuk url_for di templates) ───────────
 @app.route('/pedagang/daftar')
@@ -844,7 +982,7 @@ def pedagang_dashboard():
             FROM item_transaksi it
             JOIN transaksi t ON it.id_transaksi=t.id_transaksi
             JOIN produk p ON it.id_produk=p.id_produk
-            WHERE p.id_pedagang=? AND t.status != 'menunggu'
+            WHERE p.id_pedagang=? AND t.status NOT IN ('menunggu','dibatalkan')
         """, (seller_id,), one=True)['total'],
         'pesanan': query("""
             SELECT COUNT(DISTINCT t.id_transaksi) AS total
@@ -879,10 +1017,10 @@ def pedagang_dashboard():
     seller_top_products = rows_with_emoji(query("""
         SELECT p.nama_produk,
                COALESCE(SUM(
-                   CASE WHEN t.status != 'menunggu' THEN it.jumlah ELSE 0 END
+                   CASE WHEN t.status NOT IN ('menunggu','dibatalkan') THEN it.jumlah ELSE 0 END
                ), 0) AS terjual,
                COALESCE(SUM(
-                   CASE WHEN t.status != 'menunggu'
+                   CASE WHEN t.status NOT IN ('menunggu','dibatalkan')
                         THEN it.jumlah * it.harga_satuan_usd ELSE 0 END
                ), 0) AS pendapatan,
                ROUND(AVG(u.nilai), 1) AS rata_ulasan
@@ -921,7 +1059,7 @@ def admin_dashboard():
         'transaksi': query("SELECT COUNT(*) AS total FROM transaksi", one=True)['total'],
         'pendapatan': query(
             "SELECT COALESCE(SUM(total_usd), 0) AS total "
-            "FROM transaksi WHERE status != 'menunggu'",
+            "FROM transaksi WHERE status NOT IN ('menunggu','dibatalkan')",
             one=True
         )['total'],
         'menunggu_verifikasi': query(
@@ -953,7 +1091,7 @@ def admin_dashboard():
         SELECT pg.nama_toko, u.nama AS pemilik, COALESCE(pg.kota, '-') AS kota,
                pg.status, COUNT(DISTINCT p.id_produk) AS jumlah_produk,
                COALESCE(SUM(
-                   CASE WHEN t.status != 'menunggu'
+                   CASE WHEN t.status NOT IN ('menunggu','dibatalkan')
                         THEN it.jumlah * it.harga_satuan_usd ELSE 0 END
                ), 0) AS pendapatan
         FROM pedagang pg
@@ -989,10 +1127,10 @@ def admin_dashboard():
     top_products = rows_with_emoji(query("""
         SELECT p.nama_produk, pg.nama_toko,
                COALESCE(SUM(
-                   CASE WHEN t.status != 'menunggu' THEN it.jumlah ELSE 0 END
+                   CASE WHEN t.status NOT IN ('menunggu','dibatalkan') THEN it.jumlah ELSE 0 END
                ), 0) AS terjual,
                COALESCE(SUM(
-                   CASE WHEN t.status != 'menunggu'
+                   CASE WHEN t.status NOT IN ('menunggu','dibatalkan')
                         THEN it.jumlah * it.harga_satuan_usd ELSE 0 END
                ), 0) AS pendapatan,
                ROUND(AVG(u.nilai), 1) AS rata_ulasan
@@ -1031,7 +1169,7 @@ def pembeli_profil():
         )['total'],
         'belanja': query(
             "SELECT COALESCE(SUM(total_usd), 0) AS total FROM transaksi "
-            "WHERE id_pengguna=? AND status != 'menunggu'",
+            "WHERE id_pengguna=? AND status NOT IN ('menunggu','dibatalkan')",
             (user['id_pengguna'],),
             one=True,
         )['total'],
@@ -1040,7 +1178,7 @@ def pembeli_profil():
             FROM item_transaksi it
             JOIN transaksi t ON it.id_transaksi=t.id_transaksi
             JOIN produk p ON it.id_produk=p.id_produk
-            WHERE t.id_pengguna=? AND t.status != 'menunggu'
+            WHERE t.id_pengguna=? AND t.status NOT IN ('menunggu','dibatalkan')
               AND p.adalah_hidden_gem=1
         """, (user['id_pengguna'],), one=True)['total'],
         'rating': query(
@@ -1065,13 +1203,39 @@ def pembeli_profil():
 @app.route('/profil/update', methods=['POST'])
 @login_required
 def pembeli_profil_update():
-    flash('Perubahan profil berhasil disimpan.', 'success')
+    data = {k: request.form.get(k, '').strip() for k in
+            ('nama', 'no_hp', 'kota', 'tgl_lahir', 'alamat')}
+    try:
+        if data['tgl_lahir']:
+            date.fromisoformat(data['tgl_lahir'])
+    except ValueError:
+        flash('Tanggal lahir tidak valid.', 'error')
+        return redirect(url_for('pembeli_profil'))
+    if len(data['nama']) < 2:
+        flash('Nama terlalu pendek.', 'error')
+    else:
+        execute("""UPDATE pengguna SET nama=?, no_hp=?, kota=?, tgl_lahir=?, alamat=?
+                   WHERE id_pengguna=?""",
+                (data['nama'], data['no_hp'] or None, data['kota'] or None,
+                 data['tgl_lahir'] or None, data['alamat'] or None, session['user_id']))
+        flash('Perubahan profil berhasil disimpan.', 'success')
     return redirect(url_for('pembeli_profil'))
 
 @app.route('/profil/ganti-sandi', methods=['POST'])
 @login_required
 def pembeli_ganti_sandi():
-    flash('Permintaan perubahan kata sandi berhasil diterima.', 'success')
+    user = get_current_user()
+    baru = request.form.get('sandi_baru', '')
+    if not check_password_hash(user['kata_sandi'], request.form.get('sandi_lama', '')):
+        flash('Kata sandi saat ini salah.', 'error')
+    elif len(baru) < 8:
+        flash('Kata sandi baru minimal 8 karakter.', 'error')
+    elif baru != request.form.get('sandi_konfirm', ''):
+        flash('Konfirmasi kata sandi tidak cocok.', 'error')
+    else:
+        execute("UPDATE pengguna SET kata_sandi=? WHERE id_pengguna=?",
+                (generate_password_hash(baru), user['id_pengguna']))
+        flash('Kata sandi berhasil diganti.', 'success')
     return redirect(url_for('pembeli_profil'))
 
 @app.route('/pembeli/pesanan-saya')
@@ -1079,33 +1243,25 @@ def pembeli_ganti_sandi():
 def pembeli_pesanan():
     user  = get_current_user()
     trxs  = query("""
-        SELECT t.*, p.status_pesanan
+        SELECT t.*, p.status_pesanan,
+               (SELECT GROUP_CONCAT(pr.nama_produk || ' ×' || it.jumlah, ', ')
+                  FROM item_transaksi it JOIN produk pr ON it.id_produk=pr.id_produk
+                 WHERE it.id_transaksi=t.id_transaksi) AS ringkasan,
+               (SELECT GROUP_CONCAT(it.id_produk) FROM item_transaksi it
+                 WHERE it.id_transaksi=t.id_transaksi) AS id_produk_list
         FROM transaksi t LEFT JOIN pesanan p ON t.id_transaksi=p.id_transaksi
-        WHERE t.id_pengguna=? AND t.status != 'menunggu'
-        ORDER BY t.tanggal DESC
+        WHERE t.id_pengguna=? AND (t.status != 'menunggu' OR p.id_pesanan IS NOT NULL)
+        ORDER BY t.tanggal DESC, t.id_transaksi DESC
     """, (user['id_pengguna'],))
-    order_counts = {
-        'all': len(trxs),
-        'diproses': 0,
-        'dikirim': 0,
-        'selesai': 0,
-        'batal': 0,
-    }
-    for transaction in trxs:
-        status = transaction['status_pesanan'] or transaction['status']
-        if status in ('dibayar', 'diproses'):
-            order_counts['diproses'] += 1
-        elif status == 'dikirim':
-            order_counts['dikirim'] += 1
-        elif status in ('tiba', 'selesai'):
-            order_counts['selesai'] += 1
-        elif status == 'dibatalkan':
-            order_counts['batal'] += 1
-    return render_template(
-        'pembeli/pesanan.html',
-        transaksi_list=trxs,
-        order_counts=order_counts,
-    )
+    order_counts = dict(all=len(trxs), bayar=0, diproses=0, dikirim=0, selesai=0, batal=0)
+    kelompok = {'menunggu': 'bayar', 'dibayar': 'diproses', 'diproses': 'diproses',
+                'dikirim': 'dikirim', 'selesai': 'selesai', 'dibatalkan': 'batal'}
+    daftar = rows_as_dicts(trxs)
+    for trx in daftar:
+        trx['kelompok'] = kelompok[trx['status']]
+        order_counts[trx['kelompok']] += 1
+    return render_template('pembeli/pesanan.html',
+                           transaksi_list=daftar, order_counts=order_counts)
 
 @app.route('/pembeli/wishlist')
 @login_required
@@ -1117,10 +1273,11 @@ def pembeli_wishlist():
         FROM produk p
         JOIN subkategori s ON p.id_subkategori=s.id_subkategori
         JOIN pedagang pg ON p.id_pedagang=pg.id_pedagang
+        JOIN wishlist w ON w.id_produk=p.id_produk AND w.id_pengguna=?
         LEFT JOIN ulasan u ON p.id_produk=u.id_produk
         GROUP BY p.id_produk
-        ORDER BY p.dibuat_pada DESC
-    """))
+        ORDER BY w.dibuat_pada DESC
+    """, (session['user_id'],)))
     return render_template('pembeli/wishlist.html', products=products)
 
 @app.route('/pedagang/produk/tambah', methods=['GET', 'POST'])
